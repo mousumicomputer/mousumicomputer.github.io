@@ -1808,6 +1808,25 @@
         </li>
     </ul>
 </li>                    
+                    <!-- PARENT MENU: PF & GRATUITY HUB -->
+                    <li class="menu-item" id="menu-pf-parent">
+                        <a onclick="toggleParentMenu('menu-pf-parent')">
+                            <span class="menu-link-inner"><i class="fa-solid fa-file-invoice-dollar"></i> <span>PF &amp; Gratuity Hub</span></span>
+                            <i class="fa-solid fa-chevron-down chevron-icon"></i>
+                        </a>
+                        <ul class="submenu-list">
+                            <li class="submenu-item" id="sub-pf-upload">
+                                <a onclick="PFMain.switchView('pf-upload')"><i class="fa-solid fa-angle-right"></i> <span>Upload &amp; Sync</span></a>
+                            </li>
+                            <li class="submenu-item" id="sub-pf-ledger">
+                                <a onclick="PFMain.switchView('pf-ledger')"><i class="fa-solid fa-angle-right"></i> <span>Employee Ledger</span></a>
+                            </li>
+                            <li class="submenu-item" id="sub-pf-settings">
+                                <a onclick="PFMain.switchView('pf-settings')"><i class="fa-solid fa-angle-right"></i> <span>Rules &amp; Settings</span></a>
+                            </li>
+                        </ul>
+                    </li>
+
                     <!-- PARENT MENU: SETTINGS & CONFIGURATION -->
                     <li class="menu-item" id="menu-settings-parent">
                         <a onclick="toggleParentMenu('menu-settings-parent')">
@@ -4731,5 +4750,15 @@ window.switchMainTab = (tab) => {
 <script src="cpscl/ssc27_exam_manager.js"></script>
 <script src="cpscl/teacher_evaluation_manager.js"></script>
 <script src="cpscl/weekly_tabulation_manager.js"></script>
+<!-- ============================================================ -->
+<!-- PF & GRATUITY HUB — Modular Script Registration             -->
+<!-- Load order: settings → engine → excel → ledger → print → main -->
+<!-- ============================================================ -->
+<script src="pf_gratuity/pf_settings.js"></script>
+<script src="pf_gratuity/pf_calculation_engine.js"></script>
+<script src="pf_gratuity/pf_excel_manager.js"></script>
+<script src="pf_gratuity/pf_ledger_view.js"></script>
+<script src="pf_gratuity/pf_print_manager.js"></script>
+<script src="pf_gratuity/pf_main.js"></script>
 </body>
 </html>
