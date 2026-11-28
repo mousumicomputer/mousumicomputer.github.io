@@ -1,165 +1,282 @@
 /* ==========================================================================
-   MODULE: CPSCL Academic ERP
-   SUB-SECTION: Teacher Evaluation, PIN Management & Duty Suite (Phase 2 & 3)
-   Path: cpscl/teacher_evaluation_manager.js
-   Architecture: 100% Direct Firebase REST | Integrated with CPSCL_MASTER
-   Features:
-     - 22 Individual Master Subjects Integration (Zero Combined Slots)
-     - Teacher PIN Reset to 2212 & Mobile Authentication State
-     - Student Religion Setup (1-Click Islam / Hinduism Toggle for IME / HME)
-     - Subject & Group Assignment Matrix with Collision Warnings
-     - 1-Click Auto-Assign Exam Duty Engine
-   Language: 100% Pure Corporate English (Zero Bengali)
-   Safety: Strictly Additive | Preserves Historical Exams & Tabulations
+   MODULE  : CPSCL Academic ERP — Teacher Evaluation & Audit Suite
+   VERSION : 3.0  (Enterprise Audit & Evaluation Edition)
+   PATH    : cpscl/teacher_evaluation_manager.js
+   ARCH    : 100% Direct Firebase REST | Integrated with CPSCL_MASTER
+   TABS    :
+     1 — Teacher Directory & Security PIN
+     2 — Teacher Marks Entry & Evaluation Audit Report
+         (10-Column Live Report & A4 Landscape Vector Print)
+     3 — Student Religion Setup  (1-Click IME / HME Toggle)
+   LANG    : 100% Corporate English  (Zero Bengali)
+   SAFETY  : Strictly Additive — NEVER deletes or overwrites cpscl_exam_marks
    ========================================================================== */
 
 (function () {
     "use strict";
 
-    console.log("Loading CPSCL Teacher Evaluation & Duty Suite (v2.0 Phase 2/3 Active)...");
+    console.log("[CPSCL] Teacher Evaluation & Audit Suite v3.0 — Loading...");
 
+    /* -----------------------------------------------------------------------
+       CONSTANTS & FIREBASE CONFIG
+    ----------------------------------------------------------------------- */
     const DB = "https://mousumi-computer-default-rtdb.firebaseio.com";
-    const TEACHER_PATHS = ['cpscl_teachers', 'cpscl_teacher_directory', 'teachers'];
+    const TEACHER_PATHS = ["cpscl_teachers", "cpscl_teacher_directory", "teachers"];
+    const DEFAULT_PIN   = "2212";
 
-    // Frozen Group Definitions (Same as CPSCL_MASTER)
+    // Standard Group Definitions (used for assignment fallback only)
     const GROUPS = [
-        'Group A (Science)', 'Group B (Science)', 'Group C (Science)',
-        'Group D (Humanities)', 'Group D (Business Studies)'
+        "Group A (Science)", "Group B (Science)", "Group C (Science)",
+        "Group D (Humanities)", "Group D (Business Studies)"
     ];
 
-    // Helper functions
-    const cleanKey = s => String(s || '').replace(/[/#$\[\].]/g, '-').replace(/\s+/g, '_').trim();
-    const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const asList = d => !d ? [] : (Array.isArray(d) ? d.filter(Boolean) : Object.values(d));
+    /* -----------------------------------------------------------------------
+       UTILITY HELPERS
+    ----------------------------------------------------------------------- */
+    const cleanKey = s  => String(s || "").replace(/[/#$\[\].]/g, "-").replace(/\s+/g, "_").trim();
+    const norm     = s  => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const esc      = s  => String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const asList   = d  => !d ? [] : (Array.isArray(d) ? d.filter(Boolean) : Object.values(d));
+    const fmtDate  = () => new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+    const fmtTime  = () => new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
 
+    /* -----------------------------------------------------------------------
+       FIREBASE REST WRAPPERS  (read-only for cpscl_exam_marks)
+    ----------------------------------------------------------------------- */
     async function getJSON(path) {
         try {
             const r = await fetch(`${DB}/${path}.json`);
             return r.ok ? await r.json() : null;
-        } catch (e) { return null; }
+        } catch (e) {
+            console.warn(`[CPSCL][FETCH] ${path}:`, e);
+            return null;
+        }
     }
 
     async function patchJSON(path, body) {
         const r = await fetch(`${DB}/${path}.json`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body)
         });
         if (!r.ok) {
-            let detail = '';
-            try { const errObj = await r.json(); detail = errObj.error || JSON.stringify(errObj); } catch (_) { detail = await r.text(); }
-            throw new Error(`Firebase write error (${r.status}): ${detail}`);
+            let detail = "";
+            try { const e = await r.json(); detail = e.error || JSON.stringify(e); }
+            catch (_) { detail = await r.text(); }
+            throw new Error(`Firebase PATCH error (${r.status}): ${detail}`);
         }
     }
 
     async function putJSON(path, body) {
         const r = await fetch(`${DB}/${path}.json`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body)
         });
         if (!r.ok) {
-            let detail = '';
-            try { const errObj = await r.json(); detail = errObj.error || JSON.stringify(errObj); } catch (_) { detail = await r.text(); }
-            throw new Error(`Firebase write error (${r.status}): ${detail}`);
+            let detail = "";
+            try { const e = await r.json(); detail = e.error || JSON.stringify(e); }
+            catch (_) { detail = await r.text(); }
+            throw new Error(`Firebase PUT error (${r.status}): ${detail}`);
         }
     }
 
     async function deleteJSON(path) {
-        const r = await fetch(`${DB}/${path}.json`, {
-            method: 'DELETE'
-        });
+        const r = await fetch(`${DB}/${path}.json`, { method: "DELETE" });
         if (!r.ok) {
-            let detail = '';
-            try { const errObj = await r.json(); detail = errObj.error || JSON.stringify(errObj); } catch (_) { detail = await r.text(); }
-            throw new Error(`Firebase delete error (${r.status}): ${detail}`);
+            let detail = "";
+            try { const e = await r.json(); detail = e.error || JSON.stringify(e); }
+            catch (_) { detail = await r.text(); }
+            throw new Error(`Firebase DELETE error (${r.status}): ${detail}`);
         }
     }
 
-    function teacherId(t) { return String(t.emp_id || t.empId || t.EMP_ID || t['EMP ID'] || t.teacher_id || t.id || '').trim(); }
-    function teacherName(t) { return String(t.name || t.Name || t.teacher_name || t.name_english || 'Teacher').trim(); }
-    function teacherMobile(t) { return String(t.mobile || t.Mobile || t.phone || t.contact || '').trim(); }
+    /* -----------------------------------------------------------------------
+       TEACHER FIELD EXTRACTORS
+    ----------------------------------------------------------------------- */
+    const teacherId     = t => String(t.emp_id || t.empId || t.EMP_ID || t["EMP ID"] || t.teacher_id || t.id || "").trim();
+    const teacherName   = t => String(t.name   || t.Name  || t.teacher_name || t.name_english || "Teacher").trim();
+    const teacherMobile = t => String(t.mobile || t.Mobile || t.phone || t.contact || "").trim();
 
-    // State Variables
-    let teachers = [];
-    let teacherPathUsed = 'cpscl_teachers';
-    let assignments = {};      // key -> {teacherId, teacherName, subject, group}
-    let subjectsMaster = [];   // [{key, name, code}]
-    let examList = [];
-    let allStudents = [];
-    let modalTeacher = null;
-    let modalRows = {};        // subject -> Set(group)
-    let dutyPlan = [];
-    let isDataLoaded = false;
-    let revealedPins = new Set();
+    function getTeacherSubjects(t) {
+        if (Array.isArray(t.primary_subjects) && t.primary_subjects.length) return t.primary_subjects;
+        if (t.primary_subject && typeof t.primary_subject === "string")
+            return t.primary_subject.split(",").map(s => s.trim()).filter(Boolean);
+        if (Array.isArray(t.subjects) && t.subjects.length) return t.subjects;
+        if (t.subject && typeof t.subject === "string")
+            return t.subject.split(",").map(s => s.trim()).filter(Boolean);
+        // Fallback: scan teaching_assignments
+        const tid = teacherId(t);
+        const set = new Set();
+        Object.values(assignments).forEach(a => { if (a && a.teacherId === tid && a.subject) set.add(a.subject); });
+        return Array.from(set);
+    }
 
-    // Inject Styles
+    /* -----------------------------------------------------------------------
+       MARK SUBMISSION DETECTOR  (read-only — NEVER writes cpscl_exam_marks)
+    ----------------------------------------------------------------------- */
+    function isMarkSubmitted(rec) {
+        if (rec == null) return false;
+        if (typeof rec === "number") return true;
+        if (typeof rec === "string" && rec.trim() !== "") return true;
+        if (typeof rec === "object") {
+            const fields = ["rawMark", "cq", "mark", "marks", "total"];
+            return fields.some(f => rec[f] !== undefined && rec[f] !== null && String(rec[f]).trim() !== "");
+        }
+        return false;
+    }
+
+    /* -----------------------------------------------------------------------
+       MODULE STATE
+    ----------------------------------------------------------------------- */
+    let teachers          = [];
+    let teacherPathUsed   = "cpscl_teachers";
+    let assignments       = {};         // teaching_assignments map
+    let subjectsMaster    = [];         // [{key, name, code}]
+    let examList          = [];
+    let allStudents       = [];
+    let isDataLoaded      = false;
+    let revealedPins      = new Set();
+
+    // Audit state
+    let auditRecords         = [];
+    let filteredAuditRecords = [];
+    let shallowMarksKeys     = [];
+    let examOverridesCache   = {};
+    let marksDataCache       = {};
+    let isAuditAggregating   = false;
+
+    // Subject-tag modal state
+    let modalTeacher          = null;
+    let modalSelectedSubjects = new Set();
+
+    /* -----------------------------------------------------------------------
+       STYLES  (injected once)
+    ----------------------------------------------------------------------- */
     function injectStyles() {
-        if (document.getElementById('cpscl-te-style')) return;
-        const st = document.createElement('style');
-        st.id = 'cpscl-te-style';
+        if (document.getElementById("cpscl-te-style")) return;
+        const st = document.createElement("style");
+        st.id = "cpscl-te-style";
         st.innerHTML = `
-        .te-wrap { padding: 15px 5px; font-family: 'Plus Jakarta Sans', sans-serif; }
-        .te-head { background: #fff; border: 1.5px solid #e2e8f0; padding: 16px 24px; border-radius: 50px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); }
+        /* ---- Fonts & Base ---- */
+        .te-wrap { padding: 15px 5px; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; }
+
+        /* ---- Header Bar ---- */
+        .te-head { background: #fff; border: 1.5px solid #e2e8f0; padding: 18px 24px; border-radius: 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.03); }
         .te-head h1 { font-size: 1.25rem; font-weight: 800; margin: 0; color: #0f172a; display: flex; align-items: center; gap: 10px; }
         .te-head h1 i { color: #7c3aed; }
-        .te-badge { font-size: .8rem; font-weight: 700; color: #6d28d9; background: #f5f3ff; border: 1px solid #ddd6fe; padding: 5px 16px; border-radius: 50px; }
-        .te-tabs { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
-        .te-tab { background: #fff; border: 1.5px solid #cbd5e1; color: #64748b; padding: 10px 22px; border-radius: 50px; font-weight: 700; font-size: .88rem; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; gap: 8px; }
-        .te-tab:hover { border-color: #7c3aed; color: #7c3aed; }
-        .te-tab.active { background: #7c3aed !important; border-color: #7c3aed !important; color: #fff !important; box-shadow: 0 4px 12px rgba(124,58,237,0.25); }
-        .te-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 16px; padding: 20px; margin-bottom: 18px; box-shadow: 0 1px 4px rgba(0,0,0,0.03); }
-        .te-title { font-weight: 800; color: #0f172a; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-        .te-table { width: 100%; border-collapse: collapse; }
-        .te-table th { font-size: .74rem; text-transform: uppercase; color: #64748b; text-align: left; padding: 11px 12px; border-bottom: 1.5px solid #eef2f5; font-weight: 800; }
-        .te-table td { padding: 11px 12px; border-bottom: 1px solid #eef2f5; font-size: .88rem; color: #334155; font-weight: 500; }
+        .te-badge { font-size: .8rem; font-weight: 700; color: #6d28d9; background: #f5f3ff; border: 1px solid #ddd6fe; padding: 6px 16px; border-radius: 50px; }
+
+        /* ---- Tab Nav ---- */
+        .te-tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .te-tab { background: #fff; border: 1.5px solid #cbd5e1; color: #64748b; padding: 10px 22px; border-radius: 50px; font-weight: 700; font-size: .88rem; cursor: pointer; transition: all .2s ease; display: inline-flex; align-items: center; gap: 8px; }
+        .te-tab:hover { border-color: #7c3aed; color: #7c3aed; transform: translateY(-1px); }
+        .te-tab.active { background: #7c3aed !important; border-color: #7c3aed !important; color: #fff !important; box-shadow: 0 4px 14px rgba(124,58,237,.25); }
+
+        /* ---- Cards ---- */
+        .te-card { background: #fff; border: 1.5px solid #e2e8f0; border-radius: 20px; padding: 22px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,.03); }
+        .te-title { font-weight: 800; color: #0f172a; font-size: 1.05rem; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+
+        /* ---- Table ---- */
+        .te-table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid #e2e8f0; }
+        .te-table { width: 100%; border-collapse: collapse; background: #fff; font-size: .86rem; }
+        .te-table th { font-size: .74rem; text-transform: uppercase; letter-spacing: .5px; color: #475569; background: #f8fafc; text-align: left; padding: 12px 14px; border-bottom: 1.5px solid #e2e8f0; font-weight: 800; white-space: nowrap; }
+        .te-table td { padding: 12px 14px; border-bottom: 1px solid #f1f5f9; color: #334155; font-weight: 500; }
         .te-table tbody tr:hover { background-color: #f8fafc; }
-        .te-ctl { height: 40px; border: 1.5px solid #cbd5e1; border-radius: 50px; padding: 0 16px; font-size: .88rem; outline: none; background: #fff; }
-        .te-ctl:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124,58,237,0.1); }
-        .te-btn { height: 38px; padding: 0 18px; border-radius: 50px; border: none; font-weight: 700; font-size: .82rem; cursor: pointer; background: #7c3aed; color: #fff; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px; }
-        .te-btn:hover { background: #6d28d9; }
-        .te-btn.ghost { background: #f1f5f9; color: #334155; }
-        .te-btn.ghost:hover { background: #e2e8f0; }
-        .te-btn.green { background: #059669; }
-        .te-btn.green:hover { background: #047857; }
-        .te-btn.orange { background: #ea580c; color: #fff; }
+        .te-table td.center, .te-table th.center { text-align: center; }
+        .te-table td.right, .te-table th.right { text-align: right; }
+
+        /* ---- Controls ---- */
+        .te-ctl { height: 40px; border: 1.5px solid #cbd5e1; border-radius: 50px; padding: 0 16px; font-size: .86rem; outline: none; background: #fff; color: #1e293b; transition: border-color .2s; }
+        .te-ctl:focus { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124,58,237,.12); }
+        select.te-ctl { padding: 0 36px 0 16px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2364748b' d='M6 8L0 0h12z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
+
+        /* ---- Buttons ---- */
+        .te-btn { height: 38px; padding: 0 18px; border-radius: 50px; border: none; font-weight: 700; font-size: .82rem; cursor: pointer; background: #7c3aed; color: #fff; transition: all .2s ease; display: inline-flex; align-items: center; gap: 7px; text-decoration: none; white-space: nowrap; }
+        .te-btn:hover { background: #6d28d9; transform: translateY(-1px); }
+        .te-btn.ghost  { background: #f1f5f9; color: #334155; }
+        .te-btn.ghost:hover { background: #e2e8f0; color: #0f172a; }
+        .te-btn.green  { background: #059669; }
+        .te-btn.green:hover  { background: #047857; }
+        .te-btn.orange { background: #ea580c; }
         .te-btn.orange:hover { background: #c2410c; }
-        .te-chip { display: inline-block; background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; border-radius: 50px; padding: 3px 10px; font-size: .75rem; font-weight: 700; margin: 2px 3px 2px 0; }
-        .te-pin-badge { display: inline-flex; align-items: center; gap: 5px; font-size: .75rem; font-weight: 800; padding: 3px 10px; border-radius: 50px; border: 1px solid #e2e8f0; }
+        .te-btn.danger { background: #dc2626; }
+        .te-btn.danger:hover { background: #b91c1c; }
+        .te-btn:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+
+        /* ---- Chips & Tags ---- */
+        .te-chip { display: inline-flex; align-items: center; background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; border-radius: 50px; padding: 3px 10px; font-size: .75rem; font-weight: 700; margin: 2px 4px 2px 0; }
+        .te-chip-rm { margin-left: 6px; cursor: pointer; opacity: .6; transition: opacity .2s; }
+        .te-chip-rm:hover { opacity: 1; color: #dc2626; }
+        .te-tag-grid { display: flex; flex-wrap: wrap; gap: 8px; max-height: 260px; overflow-y: auto; padding: 12px; border: 1.5px solid #e2e8f0; border-radius: 14px; background: #f8fafc; margin-top: 10px; }
+        .te-tag-btn { border: 1.5px solid #cbd5e1; background: #fff; color: #475569; padding: 6px 14px; border-radius: 50px; font-size: .8rem; font-weight: 700; cursor: pointer; transition: all .15s ease; display: inline-flex; align-items: center; gap: 6px; }
+        .te-tag-btn:hover { border-color: #7c3aed; color: #7c3aed; }
+        .te-tag-btn.selected { background: #7c3aed; border-color: #7c3aed; color: #fff; box-shadow: 0 2px 6px rgba(124,58,237,.25); }
+
+        /* ---- PIN Badges ---- */
+        .te-pin-badge { display: inline-flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 800; padding: 4px 12px; border-radius: 50px; border: 1px solid #e2e8f0; }
         .te-pin-default { background: #fef3c7; color: #b45309; border-color: #fde68a; }
-        .te-pin-custom { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
-        .te-modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 999999; display: none; align-items: center; justify-content: center; padding: 12px; }
-        .te-modal-box { background: #fff; border-radius: 20px; width: 100%; max-width: 860px; max-height: 92vh; overflow: auto; padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); }
-        .te-warn { color: #dc2626; font-size: .72rem; font-weight: 700; margin-top: 2px; }
-        .te-cell { text-align: center; }
-        .te-cell input { width: 19px; height: 19px; accent-color: #7c3aed; cursor: pointer; }
-        .te-cell input:disabled { opacity: .35; cursor: not-allowed; }
-        .te-toggle-pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px; border-radius: 50px; font-size: .8rem; font-weight: 800; cursor: pointer; border: 1.5px solid #cbd5e1; background: #fff; }
-        .te-toggle-pill.islam { background: #ecfdf5; color: #059669; border-color: #a7f3d0; }
-        .te-toggle-pill.hindu { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
-        @media(max-width:700px){.te-head{border-radius:20px}}
+        .te-pin-custom  { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+
+        /* ---- Audit Status Badges ---- */
+        .te-status-badge { display: inline-flex; align-items: center; gap: 5px; font-size: .75rem; font-weight: 800; padding: 4px 12px; border-radius: 50px; text-transform: uppercase; letter-spacing: .4px; }
+        .te-status-completed { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+        .te-status-partial   { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+        .te-status-pending   { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+
+        /* ---- Metric Cards ---- */
+        .te-metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+        .te-metric-card { background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 14px 18px; }
+        .te-metric-val { font-size: 1.5rem; font-weight: 800; color: #0f172a; margin-top: 2px; }
+        .te-metric-lbl { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #64748b; }
+
+        /* ---- Modal ---- */
+        .te-modal { position: fixed; inset: 0; background: rgba(15,23,42,.65); backdrop-filter: blur(4px); z-index: 999999; display: none; align-items: center; justify-content: center; padding: 16px; }
+        .te-modal-box { background: #fff; border-radius: 24px; width: 100%; max-width: 820px; max-height: 90vh; overflow-y: auto; padding: 26px; box-shadow: 0 25px 50px -12px rgba(0,0,0,.3); border: 1px solid #e2e8f0; }
+
+        /* ---- Religion Toggles ---- */
+        .te-toggle-pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 16px; border-radius: 50px; font-size: .8rem; font-weight: 800; cursor: pointer; border: 1.5px solid #cbd5e1; background: #fff; transition: all .2s ease; }
+        .te-toggle-pill.islam  { background: #ecfdf5; color: #059669; border-color: #a7f3d0; }
+        .te-toggle-pill.hindu  { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
+        .te-toggle-pill:hover  { transform: translateY(-1px); }
+
+        /* ---- Misc ---- */
+        .te-filter-bar { background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 16px; margin-bottom: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; align-items: end; }
+        .te-filter-label { font-size: .75rem; font-weight: 700; text-transform: uppercase; color: #475569; display: block; margin-bottom: 5px; }
+        .te-empty-state { padding: 36px; text-align: center; color: #64748b; background: #f8fafc; border-radius: 14px; border: 1px dashed #cbd5e1; }
+        .te-info-box { background: #f8fafc; padding: 12px 16px; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: .8rem; color: #475569; }
+
+        @media (max-width: 768px) {
+            .te-head  { border-radius: 16px; }
+            .te-metrics-grid { grid-template-columns: 1fr 1fr; }
+            .te-filter-bar { grid-template-columns: 1fr; }
+        }
         `;
         document.head.appendChild(st);
     }
 
-    // Sidebar Injection
+    /* -----------------------------------------------------------------------
+       SIDEBAR INJECTION
+    ----------------------------------------------------------------------- */
     function injectSidebar() {
-        const sub = document.getElementById('trust-exam-submenu-items');
+        const sub = document.getElementById("trust-exam-submenu-items");
         if (!sub) { setTimeout(injectSidebar, 250); return; }
-        if (document.getElementById('te-parent-menu')) return;
+        if (document.getElementById("te-parent-menu")) return;
 
-        const examParent = sub.closest('li') || sub.parentElement;
-        const li = document.createElement('li');
-        li.id = 'te-parent-menu';
+        const examParent = sub.closest("li") || sub.parentElement;
+        const li = document.createElement("li");
+        li.id = "te-parent-menu";
         li.innerHTML = `
-            <a class="trust-sub-link" style="font-weight:800;cursor:pointer;" onclick="document.getElementById('te-submenu').style.display = document.getElementById('te-submenu').style.display==='none'?'block':'none'">
-                <span class="trust-sub-indicator" style="background:#7c3aed;"></span><span style="color:#7c3aed;">Teacher Evaluation &amp; Duty</span>
+            <a class="trust-sub-link" style="font-weight:800;cursor:pointer;"
+               onclick="document.getElementById('te-submenu').style.display=document.getElementById('te-submenu').style.display==='none'?'block':'none'">
+                <span class="trust-sub-indicator" style="background:#7c3aed;"></span>
+                <span style="color:#7c3aed;">Teacher Evaluation &amp; Audit</span>
             </a>
             <ul id="te-submenu" style="list-style:none;padding-left:14px;margin:0;display:none;">
-                <li><a class="trust-sub-link" id="te-link-dir" onclick="window.openTeacherEval('dir', this)"><span class="trust-sub-indicator"></span><span>Teacher Directory &amp; PIN</span></a></li>
-                <li><a class="trust-sub-link" id="te-link-duty" onclick="window.openTeacherEval('duty', this)"><span class="trust-sub-indicator"></span><span>Exam Duty Assignment</span></a></li>
-                <li><a class="trust-sub-link" id="te-link-rel" onclick="window.openTeacherEval('religion', this)"><span class="trust-sub-indicator"></span><span>Student Religion Setup</span></a></li>
+                <li><a class="trust-sub-link" id="te-link-dir"    onclick="window.openTeacherEval('dir',this)"><span class="trust-sub-indicator"></span><span>Teacher Directory &amp; PIN</span></a></li>
+                <li><a class="trust-sub-link" id="te-link-audit"  onclick="window.openTeacherEval('audit',this)"><span class="trust-sub-indicator"></span><span>Marks Entry &amp; Audit Report</span></a></li>
+                <li><a class="trust-sub-link" id="te-link-rel"    onclick="window.openTeacherEval('religion',this)"><span class="trust-sub-indicator"></span><span>Student Religion Setup</span></a></li>
             </ul>`;
         if (examParent && examParent.parentElement && examParent !== sub) {
             examParent.parentElement.insertBefore(li, examParent.nextSibling);
@@ -168,209 +285,244 @@
         }
     }
 
-    // Load Data
+    /* -----------------------------------------------------------------------
+       DATA LOADER
+    ----------------------------------------------------------------------- */
     async function loadAll() {
-        // Run Master Data Seed if available
-        if (window.CPSCL_MASTER && typeof window.CPSCL_MASTER.seed === 'function') {
+        // Seed master data if available
+        if (window.CPSCL_MASTER && typeof window.CPSCL_MASTER.seed === "function") {
             await window.CPSCL_MASTER.seed();
         }
 
-        // 1. Load Teachers
+        // 1. Teachers — iterate paths until a non-empty list is found
         teachers = [];
         for (const p of TEACHER_PATHS) {
-            const d = await getJSON(p);
-            const list = asList(d).filter(t => t && typeof t === 'object' && teacherId(t));
-            if (list.length) {
-                teachers = list;
-                teacherPathUsed = p;
-                break;
-            }
+            const d    = await getJSON(p);
+            const list = asList(d).filter(t => t && typeof t === "object" && teacherId(t));
+            if (list.length) { teachers = list; teacherPathUsed = p; break; }
         }
+        teachers.sort((a, b) => teacherName(a).localeCompare(teacherName(b)));
 
-        // 2. Load Teaching Assignments
-        assignments = (await getJSON('teaching_assignments')) || {};
+        // 2. Historical teaching assignments (read-only baseline)
+        assignments = (await getJSON("teaching_assignments")) || {};
 
-        // 3. Load Master Subjects
-        let masterSubjectsMap = new Map();
+        // 3. Subject master list
+        const masterSubjectsMap = new Map();
         if (window.CPSCL_MASTER && Array.isArray(window.CPSCL_MASTER.SUBJECTS)) {
             window.CPSCL_MASTER.SUBJECTS.forEach(s => {
                 masterSubjectsMap.set(cleanKey(s.name), { key: s.key, name: s.name, code: s.code });
             });
         }
-
-        const cloudMaster = (await getJSON('subjects_master')) || {};
+        const cloudMaster = (await getJSON("subjects_master")) || {};
         Object.entries(cloudMaster).forEach(([k, v]) => {
-            if (v && v.name && !masterSubjectsMap.has(cleanKey(v.name))) {
+            if (v && v.name && !masterSubjectsMap.has(cleanKey(v.name)))
                 masterSubjectsMap.set(k, { key: k, name: v.name, code: v.code || v.name });
-            }
         });
-
         subjectsMaster = Array.from(masterSubjectsMap.values()).sort((a, b) => a.name.localeCompare(b.name));
 
-        // 4. Load Exams
-        const ex1 = asList(await getJSON('cpscl_ssc27_exams'));
-        const ex2 = asList(await getJSON('cpscl_exams'));
+        // 4. Active / recent exams from both collections
+        const ex1 = asList(await getJSON("cpscl_ssc27_exams"));
+        const ex2 = asList(await getJSON("cpscl_exams"));
         const exMap = new Map();
         [...ex2, ...ex1].forEach(x => { if (x && x.id) exMap.set(String(x.id), x); });
-        examList = Array.from(exMap.values()).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+        examList = Array.from(exMap.values())
+            .sort((a, b) => String(b.date || b.exam_date || "").localeCompare(String(a.date || a.exam_date || "")));
 
-        // 5. Load Students
-        const stdRaw = await getJSON('cpscl_students');
+        // 5. Class 10 / SSC 27 students
+        const stdRaw = await getJSON("cpscl_students");
         allStudents = asList(stdRaw).filter(s => {
-            const cName = String(s.class_name || s.class || s['Class Name *'] || '').trim().toLowerCase();
-            const bName = String(s.section_batch || s.section || s.batch || s['Section/Batch *'] || '').trim().toLowerCase();
-            return (cName.includes('10') || cName.includes('ssc') || bName.includes('ssc') || bName.includes('27')) && !cName.includes('8');
+            const cName = String(s.class_name || s.class || s["Class Name *"] || "").trim().toLowerCase();
+            const bName = String(s.section_batch || s.section || s.batch || s["Section/Batch *"] || "").trim().toLowerCase();
+            return (cName.includes("10") || cName.includes("ssc") || bName.includes("ssc") || bName.includes("27")) && !cName.includes("8");
         });
+
+        // 6. Shallow index of cpscl_exam_marks keys (read-only — no writes)
+        try {
+            const sr = await fetch(`${DB}/cpscl_exam_marks.json?shallow=true`);
+            if (sr.ok) {
+                const sObj = await sr.json();
+                shallowMarksKeys = sObj && typeof sObj === "object" ? Object.keys(sObj) : [];
+            }
+        } catch (e) {
+            console.warn("[CPSCL] Shallow marks key fetch failed:", e);
+            shallowMarksKeys = [];
+        }
     }
 
-    // Main Open View (Instant Tab Switching & Cloud Refresh)
+    /* -----------------------------------------------------------------------
+       ENTRY POINT — openTeacherEval
+    ----------------------------------------------------------------------- */
     window.openTeacherEval = async function (tab, el, forceRefresh = false) {
-        document.querySelectorAll('.trust-sub-link').forEach(l => l.classList.remove('active'));
-        if (el) el.classList.add('active');
-        document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
-        const top = document.getElementById('top-title');
-        if (top) top.innerText = "CPSCL - Teacher Evaluation & Duty Suite";
+        if (tab === "duty") tab = "audit";   // legacy alias
+        if (!tab) tab = "dir";
 
-        const mw = document.querySelector('.main-wrapper');
+        document.querySelectorAll(".trust-sub-link").forEach(l => l.classList.remove("active"));
+        if (el) el.classList.add("active");
+        document.querySelectorAll(".view-panel").forEach(p => p.classList.remove("active"));
+
+        const top = document.getElementById("top-title");
+        if (top) top.innerText = "CPSCL — Teacher Evaluation & Audit Suite";
+
+        const mw = document.querySelector(".main-wrapper");
         if (!mw) return;
-        let view = document.getElementById('cpscl-te-main-view');
+
+        let view = document.getElementById("cpscl-te-main-view");
         if (!view) {
-            view = document.createElement('div');
-            view.id = 'cpscl-te-main-view';
-            view.className = 'view-panel';
+            view = document.createElement("div");
+            view.id        = "cpscl-te-main-view";
+            view.className = "view-panel";
             mw.appendChild(view);
         }
-        view.classList.add('active');
+        view.classList.add("active");
 
         if (!isDataLoaded || forceRefresh) {
-            view.innerHTML = `<div class="te-wrap"><div style="padding:40px;text-align:center;color:#64748b;"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading data from Cloud...</div></div>`;
+            view.innerHTML = `
+            <div class="te-wrap">
+                <div style="padding:60px;text-align:center;color:#64748b;">
+                    <i class="fa-solid fa-circle-notch fa-spin" style="font-size:1.6rem;color:#7c3aed;"></i>
+                    <div style="margin-top:12px;font-weight:700;">Initialising Teacher Evaluation &amp; Audit Suite…</div>
+                    <div style="font-size:.8rem;margin-top:4px;opacity:.7;">Fetching teachers, exams, students and marks index from Cloud.</div>
+                </div>
+            </div>`;
             await loadAll();
             isDataLoaded = true;
         }
 
-        renderShell(tab || 'dir');
+        renderShell(tab);
     };
 
+    /* -----------------------------------------------------------------------
+       SHELL RENDERER
+    ----------------------------------------------------------------------- */
     function renderShell(tab) {
-        const view = document.getElementById('cpscl-te-main-view');
+        const view = document.getElementById("cpscl-te-main-view");
         view.innerHTML = `
         <div class="te-wrap">
             <div class="te-head">
-                <h1><i class="fa-solid fa-chalkboard-user"></i> Teacher Evaluation &amp; Duty Suite</h1>
-                <div style="display:flex;align-items:center;gap:10px;">
-                    <span class="te-badge">${teachers.length} Active Teachers • ${Object.keys(assignments).length} Assignments</span>
-                    <button class="te-btn ghost" style="height:32px;padding:0 12px;font-size:0.75rem;" onclick="window.openTeacherEval('${tab}', null, true)" title="Refresh data from Cloud">
-                        <i class="fa-solid fa-arrows-rotate"></i> Refresh Data
+                <h1><i class="fa-solid fa-clipboard-check"></i> Teacher Evaluation &amp; Audit Suite <span style="font-size:.7rem;font-weight:600;color:#7c3aed;background:#f5f3ff;border:1px solid #ddd6fe;padding:3px 10px;border-radius:50px;margin-left:6px;">v3.0</span></h1>
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                    <span class="te-badge">${teachers.length} Teachers &nbsp;•&nbsp; ${examList.length} Exams &nbsp;•&nbsp; ${allStudents.length} Students (SSC&nbsp;27)</span>
+                    <button class="te-btn ghost" style="height:34px;padding:0 14px;font-size:.75rem;" onclick="window.openTeacherEval('${tab}',null,true)">
+                        <i class="fa-solid fa-arrows-rotate"></i> Cloud Refresh
                     </button>
                 </div>
             </div>
             <div class="te-tabs">
-                <button class="te-tab ${tab === 'dir' ? 'active' : ''}" onclick="window.openTeacherEval('dir')">
-                    <i class="fa-solid fa-users"></i> Teacher Directory &amp; PIN
+                <button class="te-tab ${tab === "dir"      ? "active" : ""}" onclick="window.openTeacherEval('dir')">
+                    <i class="fa-solid fa-users-gear"></i> Tab 1 &nbsp;—&nbsp; Teacher Directory &amp; Security PIN
                 </button>
-                <button class="te-tab ${tab === 'duty' ? 'active' : ''}" onclick="window.openTeacherEval('duty')">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> Exam Duty Assignment
+                <button class="te-tab ${tab === "audit"    ? "active" : ""}" onclick="window.openTeacherEval('audit')">
+                    <i class="fa-solid fa-chart-pie"></i> Tab 2 &nbsp;—&nbsp; Marks Entry &amp; Evaluation Audit Report
                 </button>
-                <button class="te-tab ${tab === 'religion' ? 'active' : ''}" onclick="window.openTeacherEval('religion')">
-                    <i class="fa-solid fa-hands-praying"></i> Student Religion Setup
+                <button class="te-tab ${tab === "religion" ? "active" : ""}" onclick="window.openTeacherEval('religion')">
+                    <i class="fa-solid fa-hands-praying"></i> Tab 3 &nbsp;—&nbsp; Student Religion Setup
                 </button>
             </div>
             <div id="te-body"></div>
         </div>
         <div class="te-modal" id="te-modal"><div class="te-modal-box" id="te-modal-box"></div></div>`;
 
-        if (tab === 'dir') renderDirectory();
-        else if (tab === 'duty') renderDuty();
-        else if (tab === 'religion') renderReligionSetup();
+        if (tab === "dir")      renderDirectory();
+        else if (tab === "audit")    renderAuditView();
+        else if (tab === "religion") renderReligionSetup();
     }
 
-    // -------------------------------------------------------------
-    // SUB-VIEW 1: Teacher Directory & PIN Management
-    // -------------------------------------------------------------
-    function teacherAssignments(tid) {
-        return Object.values(assignments).filter(a => a && a.teacherId === tid);
-    }
-
+    /* =======================================================================
+       TAB 1 — TEACHER DIRECTORY & SECURITY PIN
+    ======================================================================= */
     function renderDirectory() {
-        const body = document.getElementById('te-body');
+        const body = document.getElementById("te-body");
+
         if (!teachers.length) {
             body.innerHTML = `
             <div class="te-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-                    <span style="color:#b45309;font-weight:700;">No teachers found in collections: ${TEACHER_PATHS.join(', ')}.</span>
-                    <button class="te-btn green" onclick="window.teOpenAddTeacherModal()"><i class="fa-solid fa-user-plus"></i> + Add Teacher</button>
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
+                    <span style="color:#b45309;font-weight:700;font-size:.9rem;">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        No teachers found in: ${TEACHER_PATHS.join(", ")}.
+                    </span>
+                    <button class="te-btn green" onclick="window.teOpenAddTeacherModal()">
+                        <i class="fa-solid fa-user-plus"></i> + Add First Teacher
+                    </button>
                 </div>
             </div>`;
             return;
         }
 
         const rows = teachers.map(t => {
-            const tid = teacherId(t);
-            const tmob = teacherMobile(t) || 'No Mobile';
-            const mine = teacherAssignments(tid);
-            const bySub = {};
-            mine.forEach(a => {
-                const subName = a.subject;
-                (bySub[subName] = bySub[subName] || []).push(a.group.replace(/^Group\s*/i, ''));
-            });
-
-            const chips = Object.keys(bySub).map(s => `<span class="te-chip">${esc(s)}: ${esc(bySub[s].join(', '))}</span>`).join('') || '<span style="color:#94a3b8; font-weight:600;">Not assigned</span>';
-
+            const tid     = teacherId(t);
+            const tmob    = teacherMobile(t) || "No Mobile Registered";
+            const subs    = getTeacherSubjects(t);
+            const chips   = subs.length
+                ? subs.map(s => `<span class="te-chip"><i class="fa-solid fa-book-bookmark" style="font-size:10px;margin-right:4px;"></i>${esc(s)}</span>`).join("")
+                : `<span style="color:#94a3b8;font-weight:600;font-size:.8rem;">Not assigned</span>`;
             const isPinDefault = t.must_change_pin !== false;
-            const currentPin = String(t.pin || '2212');
-            const isRevealed = revealedPins.has(tid);
-            const pinDisplay = isRevealed ? currentPin : '••••';
-            const eyeIcon = isRevealed ? 'fa-eye-slash' : 'fa-eye';
-
-            const pinBadge = `
-                <div style="display:inline-flex;align-items:center;gap:6px;">
-                    <span class="te-pin-badge ${isPinDefault ? 'te-pin-default' : 'te-pin-custom'}">
-                        <i class="fa-solid ${isPinDefault ? 'fa-key' : 'fa-shield-check'}"></i>
-                        <span>PIN: <strong style="letter-spacing:1px;">${esc(pinDisplay)}</strong></span>
-                        <small style="opacity:0.75;">(${isPinDefault ? 'Default' : 'Custom'})</small>
-                    </span>
-                    <button type="button" class="te-btn ghost" style="height:26px;width:26px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;" onclick="window.teTogglePinVisibility('${esc(tid)}')" title="${isRevealed ? 'Hide PIN' : 'Reveal PIN'}">
-                        <i class="fa-solid ${eyeIcon}" style="font-size:11px;"></i>
-                    </button>
-                </div>`;
+            const currentPin   = String(t.pin || DEFAULT_PIN);
+            const isRevealed   = revealedPins.has(tid);
+            const pinDisplay   = isRevealed ? currentPin : "••••";
+            const eyeIcon      = isRevealed ? "fa-eye-slash" : "fa-eye";
 
             return `
             <tr>
                 <td><strong>${esc(tid)}</strong></td>
-                <td><strong>${esc(teacherName(t))}</strong><br><small style="color:#64748b;"><i class="fa-solid fa-phone" style="font-size:10px;"></i> ${esc(tmob)}</small></td>
-                <td>${pinBadge}</td>
+                <td>
+                    <strong>${esc(teacherName(t))}</strong><br>
+                    <small style="color:#64748b;"><i class="fa-solid fa-phone" style="font-size:10px;"></i> ${esc(tmob)}</small>
+                </td>
+                <td>
+                    <div style="display:inline-flex;align-items:center;gap:6px;">
+                        <span class="te-pin-badge ${isPinDefault ? "te-pin-default" : "te-pin-custom"}">
+                            <i class="fa-solid ${isPinDefault ? "fa-key" : "fa-shield-halved"}"></i>
+                            PIN: <strong style="letter-spacing:1px;">${esc(pinDisplay)}</strong>
+                            <small style="opacity:.75;">(${isPinDefault ? "Default — Change Required" : "Custom"})</small>
+                        </span>
+                        <button type="button" class="te-btn ghost"
+                            style="height:28px;width:28px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;"
+                            onclick="window.teTogglePinVisibility('${esc(tid)}')" title="${isRevealed ? "Hide PIN" : "Show PIN"}">
+                            <i class="fa-solid ${eyeIcon}" style="font-size:11px;"></i>
+                        </button>
+                    </div>
+                </td>
                 <td>${chips}</td>
-                <td style="text-align:right; white-space:nowrap;">
-                    <button class="te-btn ghost" style="margin-right:6px;" onclick="window.teResetTeacherPin('${esc(tid)}')" title="Reset PIN back to 2212">
+                <td style="text-align:right;white-space:nowrap;">
+                    <button class="te-btn ghost" style="margin-right:5px;" onclick="window.teResetTeacherPin('${esc(tid)}')" title="Reset PIN to '${DEFAULT_PIN}'">
                         <i class="fa-solid fa-rotate-left" style="color:#ea580c;"></i> Reset PIN
                     </button>
-                    <button class="te-btn" style="margin-right:6px;" onclick="window.teOpenAssign('${esc(tid)}')">
-                        <i class="fa-solid fa-list-check"></i> Assign Subjects
+                    <button class="te-btn" style="margin-right:5px;" onclick="window.teOpenSubjectTagModal('${esc(tid)}')" title="Assign primary subject tags">
+                        <i class="fa-solid fa-tags"></i> Assign Subjects
                     </button>
-                    <button class="te-btn ghost" style="color:#dc2626;" onclick="window.teDeleteTeacher('${esc(tid)}')" title="Delete Teacher">
+                    <button class="te-btn ghost" style="color:#dc2626;" onclick="window.teDeleteTeacher('${esc(tid)}')" title="Permanently delete teacher">
                         <i class="fa-solid fa-trash-can"></i>
                     </button>
                 </td>
             </tr>`;
-        }).join('');
+        }).join("");
 
         body.innerHTML = `
         <div class="te-card">
             <div class="te-title">
-                <span>Teacher Directory &amp; Security PINs</span>
+                <div>
+                    <span>Teacher Directory &amp; Security PINs</span>
+                    <div style="font-size:.8rem;font-weight:600;color:#64748b;margin-top:3px;">
+                        Manage faculty directory, reset default PINs, and tag primary subject specialisations.
+                    </div>
+                </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-                    <input class="te-ctl" style="width:260px;" placeholder="Search by name, ID or mobile..." oninput="document.querySelectorAll('#te-dir-tbody tr').forEach(r=>r.style.display=r.innerText.toLowerCase().includes(this.value.toLowerCase())?'':'none')">
-                    <button class="te-btn green" onclick="window.teOpenAddTeacherModal()"><i class="fa-solid fa-user-plus"></i> + Add Teacher</button>
+                    <input class="te-ctl" style="width:300px;" placeholder="Search teacher by name, EMP ID or mobile…"
+                        oninput="document.querySelectorAll('#te-dir-tbody tr').forEach(r=>r.style.display=r.innerText.toLowerCase().includes(this.value.toLowerCase())?'':'none')">
+                    <button class="te-btn green" onclick="window.teOpenAddTeacherModal()">
+                        <i class="fa-solid fa-user-plus"></i> + Add Teacher
+                    </button>
                 </div>
             </div>
-            <div style="overflow-x:auto">
+            <div class="te-table-wrap">
                 <table class="te-table">
                     <thead>
                         <tr>
                             <th>EMP ID</th>
                             <th>Teacher Name &amp; Mobile</th>
-                            <th>PIN Status &amp; Value</th>
-                            <th>Teaching (Subject: Groups)</th>
+                            <th>Security PIN Status</th>
+                            <th>Primary Subject Tag</th>
                             <th style="text-align:right;">Actions</th>
                         </tr>
                     </thead>
@@ -380,100 +532,91 @@
         </div>`;
     }
 
-    // Toggle PIN Visibility
+    /* ---- PIN Visibility Toggle ---- */
     window.teTogglePinVisibility = function (tid) {
         if (revealedPins.has(tid)) revealedPins.delete(tid);
         else revealedPins.add(tid);
         renderDirectory();
     };
 
-    // Reset PIN action with Cloud Validation
+    /* ---- Reset PIN ---- */
     window.teResetTeacherPin = async function (tid) {
         const teacher = teachers.find(t => teacherId(t) === tid);
         if (!teacher) return;
-
-        if (!confirm(`Are you sure you want to reset PIN to default '2212' for ${teacherName(teacher)} (${tid})?\n\nThis will force the teacher to set a new PIN on their next login.`)) return;
-
+        const tname = teacherName(teacher);
+        if (!confirm(`Reset PIN to default '${DEFAULT_PIN}' for ${tname} (${tid})?\n\nThis will force the teacher to set a new PIN on next login.`)) return;
         try {
-            const updates = {
-                pin: "2212",
+            const payload = {
+                pin:            DEFAULT_PIN,
                 must_change_pin: true,
-                session_epoch: Date.now(),
-                pin_reset_at: new Date().toISOString()
+                session_epoch:  Date.now(),
+                pin_reset_at:   new Date().toISOString()
             };
-
-            await patchJSON(`${teacherPathUsed}/${tid}`, updates);
-            teacher.must_change_pin = true;
-            teacher.pin = "2212";
-
-            alert(`Success: PIN for ${teacherName(teacher)} has been reset to '2212'.`);
+            await patchJSON(`${teacherPathUsed}/${tid}`, payload);
+            Object.assign(teacher, payload);
+            alert(`PIN for ${tname} has been reset to default '${DEFAULT_PIN}'.`);
             renderDirectory();
         } catch (e) {
             alert("Reset failed: " + e.message);
         }
     };
 
-    // Add Teacher Modal
+    /* ---- Add Teacher Modal ---- */
     window.teOpenAddTeacherModal = function () {
-        document.getElementById('te-modal-box').innerHTML = `
-            <div class="te-title">
-                <span><i class="fa-solid fa-user-plus" style="color:#059669;"></i> Add New Teacher</span>
-                <button class="te-btn ghost" onclick="window.teCloseModal()">✕</button>
+        document.getElementById("te-modal-box").innerHTML = `
+        <div class="te-title">
+            <span><i class="fa-solid fa-user-plus" style="color:#059669;"></i> Add New Teacher</span>
+            <button class="te-btn ghost" onclick="window.teCloseModal()">✕</button>
+        </div>
+        <form onsubmit="window.teSaveNewTeacher(event)" style="display:flex;flex-direction:column;gap:14px;margin-top:10px;">
+            <div style="display:flex;flex-direction:column;gap:4px;">
+                <label class="te-filter-label">EMP ID *</label>
+                <input id="te-add-id" class="te-ctl" placeholder="e.g. 205, EMP1024" required style="border-radius:12px;">
             </div>
-            <form onsubmit="window.teSaveNewTeacher(event)" style="display:flex;flex-direction:column;gap:12px;margin-top:10px;">
-                <div style="display:flex;flex-direction:column;gap:4px;">
-                    <label style="font-size:0.8rem;font-weight:700;color:#475569;">EMP ID *</label>
-                    <input id="te-add-id" class="te-ctl" placeholder="e.g. EMP1024 or 101" required>
-                </div>
-                <div style="display:flex;flex-direction:column;gap:4px;">
-                    <label style="font-size:0.8rem;font-weight:700;color:#475569;">Teacher Full Name *</label>
-                    <input id="te-add-name" class="te-ctl" placeholder="e.g. Md. Rafiqul Islam" required>
-                </div>
-                <div style="display:flex;flex-direction:column;gap:4px;">
-                    <label style="font-size:0.8rem;font-weight:700;color:#475569;">Mobile Number * (11-digit username)</label>
-                    <input id="te-add-mob" class="te-ctl" type="tel" placeholder="01XXXXXXXXX" pattern="[0-9]{11}" required>
-                </div>
-                <div style="background:#f8fafc;padding:10px 14px;border-radius:10px;border:1px solid #e2e8f0;font-size:0.78rem;color:#64748b;">
-                    <i class="fa-solid fa-shield-halved" style="color:#7c3aed;"></i> Initial PIN will default to <strong>2212</strong> (forced password change on first login).
-                </div>
-                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
-                    <button type="button" class="te-btn ghost" onclick="window.teCloseModal()">Cancel</button>
-                    <button type="submit" class="te-btn green" id="te-add-save-btn"><i class="fa-solid fa-check"></i> Save Teacher</button>
-                </div>
-            </form>`;
-        document.getElementById('te-modal').style.display = 'flex';
+            <div style="display:flex;flex-direction:column;gap:4px;">
+                <label class="te-filter-label">Teacher Full Name *</label>
+                <input id="te-add-name" class="te-ctl" placeholder="e.g. A. N. M. Sheblee Mondol" required style="border-radius:12px;">
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;">
+                <label class="te-filter-label">Mobile Number * (11-digit login username)</label>
+                <input id="te-add-mob" class="te-ctl" type="tel" placeholder="01XXXXXXXXX" pattern="[0-9]{11}" required style="border-radius:12px;">
+            </div>
+            <div class="te-info-box">
+                <i class="fa-solid fa-shield-halved" style="color:#7c3aed;margin-right:6px;"></i>
+                Default Security PIN will be initialised to <strong>${DEFAULT_PIN}</strong>. The teacher must change it on first login.
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
+                <button type="button" class="te-btn ghost" onclick="window.teCloseModal()">Cancel</button>
+                <button type="submit" class="te-btn green" id="te-add-save-btn">
+                    <i class="fa-solid fa-check"></i> Save Teacher
+                </button>
+            </div>
+        </form>`;
+        document.getElementById("te-modal").style.display = "flex";
     };
 
-    // Save New Teacher
     window.teSaveNewTeacher = async function (e) {
         if (e && e.preventDefault) e.preventDefault();
-        const emp_id = document.getElementById('te-add-id').value.trim();
-        const name = document.getElementById('te-add-name').value.trim();
-        const mobile = document.getElementById('te-add-mob').value.trim();
-        const btn = document.getElementById('te-add-save-btn');
+        const emp_id = document.getElementById("te-add-id").value.trim();
+        const name   = document.getElementById("te-add-name").value.trim();
+        const mobile = document.getElementById("te-add-mob").value.trim();
+        const btn    = document.getElementById("te-add-save-btn");
 
-        if (!emp_id || !name || !mobile) {
-            alert("All fields are required.");
-            return;
-        }
-
+        if (!emp_id || !name || !mobile) { alert("All fields are required."); return; }
         if (teachers.some(t => teacherId(t) === emp_id)) {
-            alert(`A teacher with EMP ID '${emp_id}' already exists.`);
-            return;
+            alert(`A teacher with EMP ID '${emp_id}' already exists.`); return;
         }
 
         const newTeacher = {
-            emp_id,
-            name,
-            mobile,
-            pin: "2212",
+            emp_id, name, mobile,
+            pin:            DEFAULT_PIN,
             must_change_pin: true,
-            session_epoch: Date.now(),
-            createdAt: new Date().toISOString()
+            session_epoch:  Date.now(),
+            createdAt:      new Date().toISOString()
         };
 
         btn.disabled = true;
-        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Saving...`;
+        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Saving…`;
 
         try {
             await putJSON(`${teacherPathUsed}/${emp_id}`, newTeacher);
@@ -481,7 +624,7 @@
             teachers.sort((a, b) => teacherName(a).localeCompare(teacherName(b)));
             window.teCloseModal();
             renderDirectory();
-            alert(`Teacher '${name}' added successfully with default PIN 2212.`);
+            alert(`Teacher '${name}' added successfully with default PIN ${DEFAULT_PIN}.`);
         } catch (err) {
             alert("Failed to add teacher: " + err.message);
             btn.disabled = false;
@@ -489,237 +632,728 @@
         }
     };
 
-    // Delete Teacher
+    /* ---- Delete Teacher ---- */
     window.teDeleteTeacher = async function (tid) {
         const teacher = teachers.find(t => teacherId(t) === tid);
         if (!teacher) return;
-
-        if (!confirm(`Are you sure you want to permanently delete ${teacherName(teacher)} (${tid})?\n\nThis will remove the teacher and clear any associated subject assignments.`)) return;
-
+        const tname = teacherName(teacher);
+        if (!confirm(`Permanently delete ${tname} (${tid}) from the directory?\n\nThis removes the teacher record. Student marks (cpscl_exam_marks) are NOT affected.`)) return;
         try {
             await deleteJSON(`${teacherPathUsed}/${tid}`);
-
-            // Remove assignments associated with this teacher
+            // Additive null-out of related assignments only
             const patch = {};
-            Object.entries(assignments).forEach(([k, a]) => {
-                if (a && a.teacherId === tid) patch[k] = null;
-            });
+            Object.entries(assignments).forEach(([k, a]) => { if (a && a.teacherId === tid) patch[k] = null; });
             if (Object.keys(patch).length) {
-                await patchJSON('teaching_assignments', patch);
+                await patchJSON("teaching_assignments", patch);
                 Object.keys(patch).forEach(k => delete assignments[k]);
             }
-
-            // Remove from local teachers array
             teachers = teachers.filter(t => teacherId(t) !== tid);
             revealedPins.delete(tid);
             renderDirectory();
-            alert(`Teacher ${teacherName(teacher)} deleted successfully.`);
+            alert(`${tname} deleted successfully.`);
         } catch (err) {
             alert("Failed to delete teacher: " + err.message);
         }
     };
 
-    // -------------------------------------------------------------
-    // SUB-VIEW 2: Matrix Modal (Assign Subjects & Groups)
-    // -------------------------------------------------------------
-    window.teOpenAssign = function (tid) {
+    /* ---- Subject Tag Modal (Simplified — no matrix) ---- */
+    window.teOpenSubjectTagModal = function (tid) {
         modalTeacher = teachers.find(t => teacherId(t) === tid);
         if (!modalTeacher) return;
-        modalRows = {};
-        teacherAssignments(tid).forEach(a => {
-            (modalRows[a.subject] = modalRows[a.subject] || new Set()).add(a.group);
-        });
-        renderModal();
-        document.getElementById('te-modal').style.display = 'flex';
+        modalSelectedSubjects = new Set(getTeacherSubjects(modalTeacher));
+        renderSubjectTagModal();
+        document.getElementById("te-modal").style.display = "flex";
+    };
+
+    function renderSubjectTagModal() {
+        if (!modalTeacher) return;
+        const tid   = teacherId(modalTeacher);
+        const tname = teacherName(modalTeacher);
+
+        const selectedChips = Array.from(modalSelectedSubjects).map(s => `
+            <span class="te-chip" style="font-size:.82rem;padding:4px 12px;">
+                ${esc(s)}
+                <i class="fa-solid fa-xmark te-chip-rm" onclick="window.teToggleSubjectTag('${esc(s)}')"></i>
+            </span>`).join("")
+            || `<span style="color:#94a3b8;font-size:.85rem;font-weight:600;">No subjects assigned yet. Select below or add a custom tag.</span>`;
+
+        const tagButtons = subjectsMaster.map(s => {
+            const sel = modalSelectedSubjects.has(s.name);
+            return `<button type="button" class="te-tag-btn ${sel ? "selected" : ""}" onclick="window.teToggleSubjectTag('${esc(s.name)}')">
+                <i class="fa-solid ${sel ? "fa-check" : "fa-plus"}"></i> ${esc(s.name)}
+            </button>`;
+        }).join("");
+
+        document.getElementById("te-modal-box").innerHTML = `
+        <div class="te-title">
+            <div>
+                <span>Assign Primary Subjects — ${esc(tname)} (${esc(tid)})</span>
+                <div style="font-size:.78rem;font-weight:600;color:#64748b;margin-top:2px;">
+                    Click subject tags below to toggle them on or off for this teacher.
+                </div>
+            </div>
+            <button class="te-btn ghost" onclick="window.teCloseModal()">✕</button>
+        </div>
+        <div style="margin-top:14px;">
+            <label class="te-filter-label">Selected Primary Subject Tags</label>
+            <div style="min-height:46px;padding:10px 14px;border:1.5px solid #cbd5e1;border-radius:14px;background:#fff;margin-top:5px;display:flex;flex-wrap:wrap;align-items:center;">
+                ${selectedChips}
+            </div>
+        </div>
+        <div style="margin-top:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <label class="te-filter-label">Available Subjects (Click to Toggle)</label>
+                <input class="te-ctl" style="height:32px;width:200px;font-size:.78rem;" placeholder="Filter list…"
+                    oninput="document.querySelectorAll('.te-tag-btn').forEach(b=>b.style.display=b.innerText.toLowerCase().includes(this.value.toLowerCase())?'inline-flex':'none')">
+            </div>
+            <div class="te-tag-grid">${tagButtons}</div>
+        </div>
+        <div style="margin-top:14px;background:#f8fafc;padding:12px 14px;border-radius:14px;border:1.5px solid #e2e8f0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input id="te-custom-sub-input" class="te-ctl" style="flex:1;min-width:200px;border-radius:12px;" placeholder="Or type a custom subject name…">
+            <button type="button" class="te-btn green" onclick="window.teAddCustomSubjectTag()">
+                <i class="fa-solid fa-plus"></i> Add Custom Tag
+            </button>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+            <button type="button" class="te-btn ghost" onclick="window.teCloseModal()">Cancel</button>
+            <button type="button" class="te-btn" id="te-save-sub-btn" onclick="window.teSaveSubjectTags()">
+                <i class="fa-solid fa-cloud-arrow-up"></i> Save Primary Subjects
+            </button>
+        </div>`;
+    }
+
+    window.teToggleSubjectTag = function (subName) {
+        if (modalSelectedSubjects.has(subName)) modalSelectedSubjects.delete(subName);
+        else modalSelectedSubjects.add(subName);
+        renderSubjectTagModal();
+    };
+
+    window.teAddCustomSubjectTag = async function () {
+        const inp = document.getElementById("te-custom-sub-input");
+        if (!inp) return;
+        const raw = inp.value.trim();
+        if (!raw) return;
+        modalSelectedSubjects.add(raw);
+        if (!subjectsMaster.find(s => norm(s.name) === norm(raw))) {
+            const key = cleanKey(raw);
+            try {
+                await patchJSON("subjects_master", { [key]: { name: raw, code: raw.substring(0, 6), active: true, createdAt: new Date().toISOString() } });
+                subjectsMaster.push({ key, name: raw, code: raw.substring(0, 6) });
+                subjectsMaster.sort((a, b) => a.name.localeCompare(b.name));
+            } catch (e) { console.warn("[CPSCL] subjects_master sync failed:", e); }
+        }
+        renderSubjectTagModal();
+    };
+
+    window.teSaveSubjectTags = async function () {
+        if (!modalTeacher) return;
+        const tid   = teacherId(modalTeacher);
+        const tname = teacherName(modalTeacher);
+        const btn   = document.getElementById("te-save-sub-btn");
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Saving…`;
+
+        const subArray = Array.from(modalSelectedSubjects);
+        const updates  = {
+            primary_subjects: subArray,
+            primary_subject:  subArray.join(", "),
+            subject:          subArray.join(", "),
+            updatedAt:        new Date().toISOString()
+        };
+
+        try {
+            await patchJSON(`${teacherPathUsed}/${tid}`, updates);
+            Object.assign(modalTeacher, updates);
+
+            // Strictly additive sync to teaching_assignments (backward compat)
+            const patch = {};
+            subArray.forEach(sub => {
+                GROUPS.forEach(g => {
+                    const key = cleanKey(`${tid}_${sub}_${g}`);
+                    if (!assignments[key]) {
+                        patch[key] = { teacherId: tid, teacherName: tname, subject: sub, group: g, updatedAt: new Date().toISOString() };
+                    }
+                });
+            });
+            if (Object.keys(patch).length) {
+                await patchJSON("teaching_assignments", patch);
+                Object.assign(assignments, patch);
+            }
+
+            window.teCloseModal();
+            renderDirectory();
+            alert(`Primary subject tags saved for ${tname}.`);
+        } catch (e) {
+            alert("Failed to save subjects: " + e.message);
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> Save Primary Subjects`;
+        }
     };
 
     window.teCloseModal = function () {
-        document.getElementById('te-modal').style.display = 'none';
+        const m = document.getElementById("te-modal");
+        if (m) m.style.display = "none";
         modalTeacher = null;
+        modalSelectedSubjects.clear();
     };
 
-    function ownerOf(subject, group, tid) {
-        const a = assignments[cleanKey(`${tid}_${subject}_${group}`)];
-        const hit = Object.values(assignments).find(x => x && norm(x.subject) === norm(subject) && x.group === group && x.teacherId !== tid);
-        return a ? null : (hit || null);
-    }
+    /* =======================================================================
+       TAB 2 — MARKS ENTRY & EVALUATION AUDIT REPORT
+       Realtime Aggregator: 10-Column Live Report & A4 Landscape Vector Print
+    ======================================================================= */
 
-    function renderModal() {
-        const tid = teacherId(modalTeacher);
-        const used = Object.keys(modalRows);
+    /* ---- Audit Aggregation Engine ---- */
+    async function aggregateAuditData(targetExamId = "ALL") {
+        if (isAuditAggregating) return;
+        isAuditAggregating = true;
 
-        // Populate options with 22 master subjects
-        const options = subjectsMaster.filter(s => !used.includes(s.name))
-            .map(s => `<option value="${esc(s.name)}">${esc(s.name)} (${esc(s.code)})</option>`).join('');
-
-        const head = GROUPS.map(g => `<th class="te-cell">${esc(g.replace(/^Group\s*/i, ''))}</th>`).join('');
-
-        const rows = used.map(sub => {
-            const cells = GROUPS.map(g => {
-                const other = ownerOf(sub, g, tid);
-                const checked = modalRows[sub].has(g);
-                return `
-                    <td class="te-cell">
-                        <input type="checkbox" ${checked ? 'checked' : ''} ${other ? 'disabled' : ''} onchange="window.teToggle('${esc(sub)}','${esc(g)}',this.checked)">
-                        ${other ? `<div class="te-warn">Taken: ${esc(other.teacherName)}</div>` : ''}
-                    </td>`;
-            }).join('');
-
-            return `
-                <tr>
-                    <td><strong>${esc(sub)}</strong></td>
-                    ${cells}
-                    <td style="text-align:right;"><button class="te-btn ghost" onclick="window.teRemoveRow('${esc(sub)}')"><i class="fa-solid fa-trash" style="color:#dc2626;"></i></button></td>
-                </tr>`;
-        }).join('') || `<tr><td colspan="${GROUPS.length + 2}" style="text-align:center;color:#94a3b8;padding:20px;">No subjects assigned yet. Select a subject from above.</td></tr>`;
-
-        document.getElementById('te-modal-box').innerHTML = `
-            <div class="te-title">
-                <span>Assign Subjects &amp; Groups: ${esc(teacherName(modalTeacher))} (${esc(tid)})</span>
-                <button class="te-btn ghost" onclick="window.teCloseModal()">✕</button>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;background:#f8fafc;padding:12px;border-radius:12px;border:1.5px solid #e2e8f0;">
-                <select id="te-sub-pick" class="te-ctl" style="flex:1;min-width:240px;">
-                    <option value="">-- Choose Individual Subject --</option>
-                    ${options}
-                </select>
-                <button class="te-btn" onclick="window.teAddPicked()"><i class="fa-solid fa-plus"></i> Add Subject</button>
-                <input id="te-sub-new" class="te-ctl" style="flex:1;min-width:180px;" placeholder="Or write custom subject...">
-                <button class="te-btn green" onclick="window.teAddCustom()"><i class="fa-solid fa-folder-plus"></i> + Create New</button>
-            </div>
-            <div style="overflow-x:auto">
-                <table class="te-table">
-                    <thead><tr><th>Subject Name</th>${head}<th style="text-align:right;">Remove</th></tr></thead>
-                    <tbody>${rows}</tbody>
-                </table>
-            </div>
-            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;">
-                <button class="te-btn ghost" onclick="window.teCloseModal()">Cancel</button>
-                <button class="te-btn" id="te-save-btn" onclick="window.teSaveAssignments()">Save Assignments</button>
+        const container = document.getElementById("te-audit-data-container");
+        if (container) container.innerHTML = `
+            <div class="te-empty-state">
+                <i class="fa-solid fa-circle-notch fa-spin" style="font-size:1.4rem;color:#7c3aed;"></i>
+                <div style="margin-top:10px;font-weight:700;">Aggregating live duty allocations and marks from Cloud…</div>
+                <div style="font-size:.8rem;opacity:.7;margin-top:4px;">
+                    Reading exam duties, candidate counts and submitted marks (read-only).
+                </div>
             </div>`;
-    }
 
-    window.teToggle = function (sub, g, on) {
-        if (!modalRows[sub]) modalRows[sub] = new Set();
-        on ? modalRows[sub].add(g) : modalRows[sub].delete(g);
-    };
+        const examsToAudit = (targetExamId && targetExamId !== "ALL")
+            ? examList.filter(e => e.id === targetExamId)
+            : examList.slice(0, 15);       // audit up to 15 most recent
 
-    window.teRemoveRow = function (sub) {
-        delete modalRows[sub];
-        renderModal();
-    };
+        const newRecords = [];
 
-    window.teAddPicked = function () {
-        const v = document.getElementById('te-sub-pick').value;
-        if (!v) return;
-        if (!modalRows[v]) modalRows[v] = new Set();
-        renderModal();
-    };
+        for (const exam of examsToAudit) {
+            const examId   = exam.id;
+            const examDate = exam.date || exam.exam_date || "N/A";
 
-    window.teAddCustom = async function () {
-        const raw = document.getElementById('te-sub-new').value.trim();
-        if (!raw) return;
-        const key = cleanKey(raw);
-        const existing = subjectsMaster.find(s => norm(s.name) === norm(raw));
-        const name = existing ? existing.name : raw;
-        if (!existing) {
-            try {
-                await patchJSON('subjects_master', {
-                    [key]: { name: raw, code: raw.substring(0, 6), active: true, createdAt: new Date().toISOString() }
+            // 1. Fetch duty allocations from exam_teacher_assignments/${examId}
+            const dutyAllocations = [];
+            const etaData = await getJSON(`exam_teacher_assignments/${examId}`);
+
+            if (etaData) {
+                const rows = etaData.subjects && typeof etaData.subjects === "object"
+                    ? Object.values(etaData.subjects)
+                    : Object.values(etaData).filter(s => s && typeof s === "object" && (s.subject || s.teacherId || s.teacher_id));
+
+                rows.forEach(s => {
+                    if (!s || typeof s !== "object") return;
+                    dutyAllocations.push({
+                        subject:     s.subject || s.name || "",
+                        group:       s.group   || s.track || "All Groups",
+                        teacherId:   s.teacherId || s.teacher_id || s.emp_id || "",
+                        teacherName: s.teacherName || s.teacher_name || "",
+                        empId:       s.emp_id || s.empId || s.teacherId || s.teacher_id || ""
+                    });
                 });
-                subjectsMaster.push({ key, name: raw, code: raw.substring(0, 6) });
-            } catch (e) {
-                alert("Could not register subject: " + e.message);
-                return;
+            }
+
+            // Fallback: infer duties from exam.subjects + teaching_assignments
+            if (!dutyAllocations.length && exam.subjects) {
+                const examGroups = Array.isArray(exam.groups) && exam.groups.length
+                    ? exam.groups.map(g => typeof g === "object" ? g.name : g)
+                    : GROUPS;
+                Object.keys(exam.subjects).forEach(sub => {
+                    examGroups.forEach(g => {
+                        const match = Object.values(assignments).find(a => a && norm(a.subject) === norm(sub) && norm(a.group) === norm(g));
+                        if (match) dutyAllocations.push({
+                            subject: sub, group: g,
+                            teacherId:   match.teacherId,
+                            teacherName: match.teacherName,
+                            empId:       match.teacherId
+                        });
+                    });
+                });
+            }
+
+            if (!dutyAllocations.length) continue;
+
+            // 2. Fetch group overrides: cpscl_exam_group_overrides/${examId}
+            if (!examOverridesCache[examId]) {
+                const ov = await getJSON(`cpscl_exam_group_overrides/${examId}`);
+                examOverridesCache[examId] = ov && typeof ov === "object" ? ov : {};
+            }
+            const overrides = examOverridesCache[examId];
+
+            // 3. Per-duty: count candidates & read marks (READ-ONLY on cpscl_exam_marks)
+            for (const duty of dutyAllocations) {
+                const cleanSubName = duty.subject.trim();
+                const dutyGroup    = duty.group.trim();
+
+                // Determine group-specific student IDs
+                let groupStudentIds = [];
+                if (dutyGroup && dutyGroup !== "All Groups") {
+                    groupStudentIds = Object.keys(overrides).filter(sId => norm(overrides[sId]) === norm(dutyGroup));
+                }
+
+                // Fallback: filter allStudents by track keywords
+                if (!groupStudentIds.length) {
+                    const gLower = dutyGroup.toLowerCase();
+                    if (gLower.includes("science")) {
+                        groupStudentIds = allStudents.filter(s => {
+                            const sec = String(s.section_batch || s.section || s.group || "").toLowerCase();
+                            return sec.includes("sci") || (!sec.includes("hum") && !sec.includes("bus"));
+                        }).map(s => String(s.student_id || s.std_id || s.id));
+                    } else if (gLower.includes("humanities") || gLower.includes("arts")) {
+                        groupStudentIds = allStudents.filter(s => {
+                            const sec = String(s.section_batch || s.section || s.group || "").toLowerCase();
+                            return sec.includes("hum") || sec.includes("arts");
+                        }).map(s => String(s.student_id || s.std_id || s.id));
+                    } else if (gLower.includes("business") || gLower.includes("commerce")) {
+                        groupStudentIds = allStudents.filter(s => {
+                            const sec = String(s.section_batch || s.section || s.group || "").toLowerCase();
+                            return sec.includes("bus") || sec.includes("com");
+                        }).map(s => String(s.student_id || s.std_id || s.id));
+                    } else {
+                        groupStudentIds = allStudents.map(s => String(s.student_id || s.std_id || s.id));
+                    }
+                }
+
+                const totalStudents = groupStudentIds.length;
+
+                // 4. Query cpscl_exam_marks/${examId}_${subject} (READ-ONLY)
+                const cacheKey = `${examId}__${cleanSubName}`;
+                if (!marksDataCache[cacheKey]) {
+                    const targetPrefix = `${examId}_`;
+                    let matchedKey = shallowMarksKeys.find(k =>
+                        k.startsWith(targetPrefix) && norm(k.replace(targetPrefix, "")) === norm(cleanSubName));
+                    if (!matchedKey) matchedKey = `${examId}_${cleanKey(cleanSubName)}`;
+
+                    const mData = await getJSON(`cpscl_exam_marks/${encodeURIComponent(matchedKey)}`);
+                    marksDataCache[cacheKey] = mData && typeof mData === "object" ? mData : {};
+                }
+                const marksObj = marksDataCache[cacheKey];
+
+                // Count submitted marks
+                let marksSubmitted = 0;
+                if (groupStudentIds.length) {
+                    groupStudentIds.forEach(sId => { if (isMarkSubmitted(marksObj[sId])) marksSubmitted++; });
+                } else {
+                    Object.values(marksObj).forEach(rec => { if (isMarkSubmitted(rec)) marksSubmitted++; });
+                }
+
+                const pendingEntries = Math.max(0, totalStudents - marksSubmitted);
+                let remarks = "Pending";
+                if (pendingEntries === 0 && marksSubmitted > 0) remarks = "Completed";
+                else if (marksSubmitted > 0 && pendingEntries > 0) remarks = "Partial";
+
+                // Resolve teacher identity from directory
+                const matchedTeacher = teachers.find(t =>
+                    teacherId(t) === duty.teacherId || teacherMobile(t) === duty.teacherId || teacherId(t) === duty.empId);
+                const finalEmpId       = matchedTeacher ? teacherId(matchedTeacher)   : (duty.empId || duty.teacherId || "N/A");
+                const finalTeacherName = matchedTeacher ? teacherName(matchedTeacher) : (duty.teacherName || "Faculty");
+
+                newRecords.push({
+                    examId, examDate,
+                    empId:          finalEmpId,
+                    teacherName:    finalTeacherName,
+                    subject:        cleanSubName,
+                    group:          dutyGroup,
+                    totalStudents,
+                    marksSubmitted,
+                    pendingEntries,
+                    remarks
+                });
             }
         }
-        if (!modalRows[name]) modalRows[name] = new Set();
-        renderModal();
-    };
 
-    window.teSaveAssignments = async function () {
-        if (!modalTeacher) return;
-        const tid = teacherId(modalTeacher), tname = teacherName(modalTeacher);
-        const patch = {};
-        const wanted = new Set();
+        auditRecords = newRecords;
+        isAuditAggregating = false;
+        filterAndRenderAuditTable();
+    }
 
-        Object.keys(modalRows).forEach(sub => {
-            modalRows[sub].forEach(g => {
-                const key = cleanKey(`${tid}_${sub}_${g}`);
-                wanted.add(key);
-                if (!assignments[key]) {
-                    patch[key] = { teacherId: tid, teacherName: tname, subject: sub, group: g, updatedAt: new Date().toISOString() };
-                }
-            });
-        });
+    /* ---- Audit Tab Shell ---- */
+    function renderAuditView() {
+        const body = document.getElementById("te-body");
 
-        // Unticked entries are deleted by setting them to null
-        Object.entries(assignments).forEach(([key, a]) => {
-            if (a && a.teacherId === tid && !wanted.has(key)) patch[key] = null;
-        });
+        const examOptions = `
+            <option value="ALL">All Active &amp; Recent Exams (Consolidated)</option>
+            ${examList.map(e => `<option value="${esc(e.id)}">[${esc(e.date || "No Date")}] ${esc(e.name || e.id)} (${esc(e.class || "Class 10")})</option>`).join("")}`;
 
-        const btn = document.getElementById('te-save-btn');
-        btn.disabled = true; btn.innerText = 'Saving to Cloud...';
-        try {
-            if (Object.keys(patch).length) await patchJSON('teaching_assignments', patch);
-            assignments = (await getJSON('teaching_assignments')) || {};
-            window.teCloseModal();
-            renderShell('dir');
-        } catch (e) {
-            alert("Save failed: " + e.message);
-            btn.disabled = false; btn.innerText = 'Save Assignments';
-        }
-    };
-
-    // -------------------------------------------------------------
-    // SUB-VIEW 3: Student Religion Setup (Islam / Hinduism Toggle)
-    // -------------------------------------------------------------
-    function renderReligionSetup() {
-        const body = document.getElementById('te-body');
-        if (!allStudents.length) {
-            body.innerHTML = `<div class="te-card" style="color:#b45309;font-weight:700;">No Class 10 / SSC 27 students found in cpscl_students.</div>`;
-            return;
-        }
-
-        const counts = { islam: 0, hinduism: 0 };
-        allStudents.forEach(st => {
-            const rel = norm(st.religion) === 'hinduism' || norm(st.religion) === 'hindu' ? 'hinduism' : 'islam';
-            counts[rel]++;
-        });
-
-        const rows = allStudents.map(st => {
-            const sId = String(st.student_id || st.std_id || st.id || '').trim();
-            const sName = String(st.student_name || st.name_english || st.name || 'Student').trim();
-            const isHindu = norm(st.religion) === 'hinduism' || norm(st.religion) === 'hindu';
-            const relLabel = isHindu ? 'Hinduism' : 'Islam';
-            const pillClass = isHindu ? 'hindu' : 'islam';
-            const icon = isHindu ? 'fa-om' : 'fa-star-and-crescent';
-
-            return `
-            <tr>
-                <td><strong>${esc(sId)}</strong></td>
-                <td><strong>${esc(sName)}</strong></td>
-                <td><span style="font-weight:700; color:#64748b;">${esc(st.class_name || 'Class 10')} (${esc(st.section_batch || 'SSC 27')})</span></td>
-                <td>
-                    <button type="button" class="te-toggle-pill ${pillClass}" onclick="window.teToggleReligion('${esc(sId)}', ${!isHindu})">
-                        <i class="fa-solid ${icon}"></i> <span>${relLabel}</span> (Click to Switch)
-                    </button>
-                </td>
-            </tr>`;
-        }).join('');
+        const teacherOptions = `
+            <option value="ALL">All Teachers</option>
+            ${teachers.map(t => `<option value="${esc(teacherId(t))}">${esc(teacherName(t))} (${esc(teacherId(t))})</option>`).join("")}`;
 
         body.innerHTML = `
         <div class="te-card">
             <div class="te-title">
                 <div>
-                    <span>Student Religion Setup (IME / HME Audience Filter)</span>
-                    <div style="font-size:0.8rem; font-weight:700; color:#059669; margin-top:3px;">
-                        Summary: Islam (${counts.islam} students) • Hinduism (${counts.hinduism} students)
+                    <span>Teacher Marks Entry &amp; Evaluation Audit Report</span>
+                    <div style="font-size:.8rem;font-weight:600;color:#64748b;margin-top:3px;">
+                        Live 10-Column Audit Aggregator &nbsp;•&nbsp; Candidate Duty Verification &nbsp;•&nbsp; A4 Landscape Vector Print Engine
                     </div>
                 </div>
-                <input class="te-ctl" style="width:280px;" placeholder="Search student by name or ID..." oninput="document.querySelectorAll('#te-rel-tbody tr').forEach(r=>r.style.display=r.innerText.toLowerCase().includes(this.value.toLowerCase())?'':'none')">
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                    <button class="te-btn orange" onclick="window.tePrintAuditReport()">
+                        <i class="fa-solid fa-print"></i> 🖨️ Print Audit Report
+                    </button>
+                    <button class="te-btn ghost" onclick="window.teRefreshAuditEngine()">
+                        <i class="fa-solid fa-rotate"></i> Refresh Audit
+                    </button>
+                </div>
             </div>
-            <div style="overflow-x:auto">
+
+            <!-- Filter Bar -->
+            <div class="te-filter-bar">
+                <div>
+                    <label class="te-filter-label">Select Target Exam</label>
+                    <select id="te-filter-exam" class="te-ctl" style="width:100%;" onchange="window.teOnAuditExamChange()">${examOptions}</select>
+                </div>
+                <div>
+                    <label class="te-filter-label">Filter by Teacher</label>
+                    <select id="te-filter-teacher" class="te-ctl" style="width:100%;" onchange="window.teFilterAuditReport()">${teacherOptions}</select>
+                </div>
+                <div>
+                    <label class="te-filter-label">Filter by Status</label>
+                    <select id="te-filter-status" class="te-ctl" style="width:100%;" onchange="window.teFilterAuditReport()">
+                        <option value="ALL">All Statuses</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Partial">Partial</option>
+                        <option value="Pending">Pending</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="te-filter-label">Search Subject / Group</label>
+                    <input id="te-filter-search" class="te-ctl" style="width:100%;" placeholder="e.g. Physics, Group A…"
+                        oninput="window.teFilterAuditReport()">
+                </div>
+            </div>
+
+            <!-- Realtime Metric Cards -->
+            <div id="te-audit-metrics" class="te-metrics-grid"></div>
+
+            <!-- 10-Column Audit Table -->
+            <div id="te-audit-data-container"></div>
+        </div>`;
+
+        const examSelect = document.getElementById("te-filter-exam");
+        aggregateAuditData(examSelect ? examSelect.value : "ALL");
+    }
+
+    window.teOnAuditExamChange = function () {
+        const examId = document.getElementById("te-filter-exam").value;
+        examOverridesCache = {};
+        marksDataCache     = {};
+        aggregateAuditData(examId);
+    };
+
+    window.teRefreshAuditEngine = function () {
+        examOverridesCache = {};
+        marksDataCache     = {};
+        const examId = document.getElementById("te-filter-exam")?.value || "ALL";
+        aggregateAuditData(examId);
+    };
+
+    window.teFilterAuditReport = function () { filterAndRenderAuditTable(); };
+
+    function filterAndRenderAuditTable() {
+        const teacherFilter = document.getElementById("te-filter-teacher")?.value || "ALL";
+        const statusFilter  = document.getElementById("te-filter-status")?.value  || "ALL";
+        const searchTxt     = (document.getElementById("te-filter-search")?.value || "").toLowerCase().trim();
+
+        filteredAuditRecords = auditRecords.filter(r => {
+            if (teacherFilter !== "ALL" && r.empId !== teacherFilter) return false;
+            if (statusFilter  !== "ALL" && r.remarks !== statusFilter) return false;
+            if (searchTxt) {
+                const haystack = `${r.subject} ${r.group} ${r.teacherName} ${r.empId} ${r.examDate}`.toLowerCase();
+                if (!haystack.includes(searchTxt)) return false;
+            }
+            return true;
+        });
+
+        const totalDuties          = filteredAuditRecords.length;
+        const completedCount       = filteredAuditRecords.filter(r => r.remarks === "Completed").length;
+        const partialCount         = filteredAuditRecords.filter(r => r.remarks === "Partial").length;
+        const pendingCount         = filteredAuditRecords.filter(r => r.remarks === "Pending").length;
+        const totalExpectedMarks   = filteredAuditRecords.reduce((a, r) => a + r.totalStudents, 0);
+        const totalMarksSubmitted  = filteredAuditRecords.reduce((a, r) => a + r.marksSubmitted, 0);
+        const pct = totalExpectedMarks ? Math.round((totalMarksSubmitted / totalExpectedMarks) * 100) : 0;
+
+        const metricsEl = document.getElementById("te-audit-metrics");
+        if (metricsEl) metricsEl.innerHTML = `
+            <div class="te-metric-card" style="border-left:4px solid #7c3aed;">
+                <div class="te-metric-lbl">Total Exam Duties</div>
+                <div class="te-metric-val">${totalDuties}</div>
+            </div>
+            <div class="te-metric-card" style="border-left:4px solid #059669;">
+                <div class="te-metric-lbl">Completed</div>
+                <div class="te-metric-val" style="color:#059669;">${completedCount}</div>
+            </div>
+            <div class="te-metric-card" style="border-left:4px solid #ea580c;">
+                <div class="te-metric-lbl">Partial</div>
+                <div class="te-metric-val" style="color:#ea580c;">${partialCount}</div>
+            </div>
+            <div class="te-metric-card" style="border-left:4px solid #dc2626;">
+                <div class="te-metric-lbl">Pending</div>
+                <div class="te-metric-val" style="color:#dc2626;">${pendingCount}</div>
+            </div>
+            <div class="te-metric-card" style="border-left:4px solid #0284c7;">
+                <div class="te-metric-lbl">Student Marks Live Sync</div>
+                <div class="te-metric-val" style="font-size:1.1rem;color:#0284c7;">
+                    ${totalMarksSubmitted} / ${totalExpectedMarks}
+                    <small style="font-size:.72rem;color:#64748b;">(${pct}%)</small>
+                </div>
+            </div>`;
+
+        const container = document.getElementById("te-audit-data-container");
+        if (!container) return;
+
+        if (!filteredAuditRecords.length) {
+            container.innerHTML = `
+                <div class="te-empty-state">
+                    <i class="fa-solid fa-magnifying-glass" style="font-size:1.5rem;opacity:.4;"></i>
+                    <div style="margin-top:8px;font-weight:700;">No audit records match the active filter criteria.</div>
+                    <div style="font-size:.8rem;opacity:.7;margin-top:4px;">
+                        ${auditRecords.length ? "Adjust the filters or change the target exam." : "No duty allocations found for the selected exam(s)."}
+                    </div>
+                </div>`;
+            return;
+        }
+
+        // Exact 10-Column Table
+        const rows = filteredAuditRecords.map((r, idx) => {
+            let badge = "";
+            if      (r.remarks === "Completed") badge = `<span class="te-status-badge te-status-completed"><i class="fa-solid fa-circle-check"></i> Completed</span>`;
+            else if (r.remarks === "Partial")   badge = `<span class="te-status-badge te-status-partial"><i class="fa-solid fa-clock-rotate-left"></i> Partial</span>`;
+            else                                badge = `<span class="te-status-badge te-status-pending"><i class="fa-solid fa-circle-exclamation"></i> Pending</span>`;
+
+            return `
+            <tr>
+                <td class="center" style="font-weight:700;color:#64748b;">${idx + 1}</td>
+                <td class="center"><strong>${esc(r.empId)}</strong></td>
+                <td><strong>${esc(r.teacherName)}</strong></td>
+                <td class="center"><span style="font-size:.8rem;color:#475569;">${esc(r.examDate)}</span></td>
+                <td><strong>${esc(r.subject)}</strong></td>
+                <td><span style="font-size:.82rem;font-weight:600;color:#475569;">${esc(r.group)}</span></td>
+                <td class="center" style="font-weight:700;">${r.totalStudents}</td>
+                <td class="center" style="font-weight:700;color:#059669;">${r.marksSubmitted}</td>
+                <td class="center" style="font-weight:700;color:${r.pendingEntries > 0 ? "#dc2626" : "#64748b"};">${r.pendingEntries}</td>
+                <td class="center">${badge}</td>
+            </tr>`;
+        }).join("");
+
+        container.innerHTML = `
+        <div class="te-table-wrap">
+            <table class="te-table">
+                <thead>
+                    <tr>
+                        <th class="center" style="width:45px;">SL</th>
+                        <th class="center" style="width:85px;">EMP ID</th>
+                        <th>Teacher Name</th>
+                        <th class="center" style="width:100px;">Exam Date</th>
+                        <th>Subject Name</th>
+                        <th>Track / Group</th>
+                        <th class="center" style="width:90px;">Total Students</th>
+                        <th class="center" style="width:105px;">Marks Submitted</th>
+                        <th class="center" style="width:100px;">Pending Entries</th>
+                        <th class="center" style="width:115px;">Remarks</th>
+                    </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>
+        </div>`;
+    }
+
+    /* ---- A4 Landscape Vector Print ---- */
+    window.tePrintAuditReport = function () {
+        if (!filteredAuditRecords.length) {
+            alert("No audit records available to print. Run the audit aggregation first.");
+            return;
+        }
+
+        const examSelect   = document.getElementById("te-filter-exam");
+        const examLabel    = examSelect && examSelect.value !== "ALL"
+            ? examSelect.options[examSelect.selectedIndex].text
+            : "Consolidated Active Exams";
+
+        const totalDuties         = filteredAuditRecords.length;
+        const completedCount      = filteredAuditRecords.filter(r => r.remarks === "Completed").length;
+        const partialCount        = filteredAuditRecords.filter(r => r.remarks === "Partial").length;
+        const pendingCount        = filteredAuditRecords.filter(r => r.remarks === "Pending").length;
+        const totalExpectedMarks  = filteredAuditRecords.reduce((a, r) => a + r.totalStudents, 0);
+        const totalMarksSubmitted = filteredAuditRecords.reduce((a, r) => a + r.marksSubmitted, 0);
+        const pct = totalExpectedMarks ? Math.round((totalMarksSubmitted / totalExpectedMarks) * 100) : 0;
+
+        const rowsHtml = filteredAuditRecords.map((r, idx) => `
+            <tr>
+                <td class="ctr" style="font-weight:bold;">${idx + 1}</td>
+                <td class="ctr" style="font-weight:bold;">${esc(r.empId)}</td>
+                <td style="font-weight:600;">${esc(r.teacherName)}</td>
+                <td class="ctr">${esc(r.examDate)}</td>
+                <td style="font-weight:600;">${esc(r.subject)}</td>
+                <td>${esc(r.group)}</td>
+                <td class="ctr" style="font-weight:bold;">${r.totalStudents}</td>
+                <td class="ctr" style="font-weight:bold;color:#047857;">${r.marksSubmitted}</td>
+                <td class="ctr" style="font-weight:bold;color:${r.pendingEntries > 0 ? "#b91c1c" : "#000"};">${r.pendingEntries}</td>
+                <td class="ctr"><span class="badge badge-${r.remarks.toLowerCase()}">${esc(r.remarks)}</span></td>
+            </tr>`).join("");
+
+        // Remove any stale print frame
+        const oldFrame = document.getElementById("te-audit-print-frame");
+        if (oldFrame) oldFrame.remove();
+
+        const iframe = document.createElement("iframe");
+        iframe.id = "te-audit-print-frame";
+        Object.assign(iframe.style, { position: "fixed", right: "0", bottom: "0", width: "0", height: "0", border: "none" });
+        document.body.appendChild(iframe);
+
+        const doc = iframe.contentWindow.document;
+        doc.open();
+        doc.write(`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Teacher Marks Entry Audit Report — CPSCL SSC-27</title>
+<style>
+    @page { size: A4 landscape; margin: 10mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { font-family: 'Plus Jakarta Sans', Arial, Helvetica, sans-serif; color: #0f172a; background: #fff; margin: 0; padding: 0; }
+
+    /* Header */
+    .print-header { text-align: center; margin-bottom: 10px; border-bottom: 2px solid #0f172a; padding-bottom: 7px; }
+    .print-header h1 { font-size: 15px; font-weight: 900; text-transform: uppercase; margin: 0 0 2px; letter-spacing: .6px; }
+    .print-header h2 { font-size: 12px; font-weight: 700; margin: 0; color: #334155; }
+    .print-header .subtitle { font-size: 9.5px; color: #64748b; margin-top: 3px; }
+
+    /* Meta bar */
+    .meta-bar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; align-items: center;
+                border: 1.5px solid #0f172a; background: #f8fafc; padding: 5px 12px; margin-bottom: 10px;
+                font-size: 9.5px; font-weight: 700; border-radius: 4px; }
+    .meta-bar span { display: inline-flex; align-items: center; gap: 4px; }
+
+    /* Audit Table */
+    table { width: 100%; border-collapse: collapse; font-size: 9px; }
+    th, td { border: 1px solid #1e293b !important; padding: 4px 6px; text-align: left; }
+    th { background: #f1f5f9 !important; font-weight: 800; text-transform: uppercase; font-size: 8.5px; letter-spacing: .3px; }
+    td.ctr, th.ctr { text-align: center !important; }
+
+    /* Badges */
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-weight: 800; font-size: 8px; text-transform: uppercase; }
+    .badge-completed { background: #ecfdf5 !important; color: #047857 !important; border: 1px solid #a7f3d0; }
+    .badge-partial   { background: #fef3c7 !important; color: #b45309 !important; border: 1px solid #fde68a; }
+    .badge-pending   { background: #fef2f2 !important; color: #dc2626 !important; border: 1px solid #fecaca; }
+
+    /* Signatures */
+    .print-signatures { display: flex; justify-content: space-between; margin-top: 44px; padding: 0 60px 10px; page-break-inside: avoid !important; }
+    .sig-box { text-align: center; min-width: 200px; }
+    .sig-line { border-top: 1.5px solid #0f172a; margin-bottom: 5px; }
+    .sig-title { font-size: 10.5px; font-weight: 800; text-transform: uppercase; }
+    .sig-sub   { font-size: 8.5px; color: #475569; margin-top: 2px; }
+</style>
+</head>
+<body>
+    <div class="print-header">
+        <h1>CANTONMENT PUBLIC SCHOOL AND COLLEGE LALMONIRHAT</h1>
+        <h2>SSC-27 Preparatory Examination — Teacher Marks Entry Audit Report</h2>
+        <div class="subtitle">
+            Scope: ${esc(examLabel)} &nbsp;&nbsp;•&nbsp;&nbsp; Generated: ${fmtDate()} at ${fmtTime()}
+        </div>
+    </div>
+
+    <div class="meta-bar">
+        <span>Total Exam Duties: <strong>${totalDuties}</strong></span>
+        <span>Completed: <strong style="color:#047857;">${completedCount}</strong></span>
+        <span>Partial: <strong style="color:#b45309;">${partialCount}</strong></span>
+        <span>Pending: <strong style="color:#dc2626;">${pendingCount}</strong></span>
+        <span>Candidate Marks Sync: <strong>${totalMarksSubmitted} / ${totalExpectedMarks}</strong> (${pct}%)</span>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th class="ctr" style="width:28px;">SL</th>
+                <th class="ctr" style="width:62px;">EMP ID</th>
+                <th>Teacher Name</th>
+                <th class="ctr" style="width:72px;">Exam Date</th>
+                <th>Subject Name</th>
+                <th>Track / Group</th>
+                <th class="ctr" style="width:62px;">Total Students</th>
+                <th class="ctr" style="width:72px;">Marks Submitted</th>
+                <th class="ctr" style="width:62px;">Pending Entries</th>
+                <th class="ctr" style="width:78px;">Remarks</th>
+            </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+    </table>
+
+    <div class="print-signatures">
+        <div class="sig-box">
+            <div class="sig-line"></div>
+            <div class="sig-title">Prepared By (Exam Cell)</div>
+            <div class="sig-sub">Cantonment Public School and College, Lalmonirhat</div>
+        </div>
+        <div class="sig-box">
+            <div class="sig-line"></div>
+            <div class="sig-title">Principal / In-Charge</div>
+            <div class="sig-sub">Cantonment Public School and College, Lalmonirhat</div>
+        </div>
+    </div>
+</body>
+</html>`);
+        doc.close();
+        setTimeout(() => { iframe.contentWindow.focus(); iframe.contentWindow.print(); }, 400);
+    };
+
+    /* =======================================================================
+       TAB 3 — STUDENT RELIGION SETUP  (Preserved — 1-Click IME / HME Toggle)
+       SAFETY: Writes only to cpscl_students/${sId}/religion — NEVER marks.
+    ======================================================================= */
+    function renderReligionSetup() {
+        const body = document.getElementById("te-body");
+
+        if (!allStudents.length) {
+            body.innerHTML = `
+            <div class="te-card">
+                <div class="te-empty-state" style="color:#b45309;">
+                    <i class="fa-solid fa-triangle-exclamation" style="font-size:1.4rem;"></i>
+                    <div style="margin-top:8px;font-weight:700;">No Class 10 / SSC 27 students found in <code>cpscl_students</code>.</div>
+                </div>
+            </div>`;
+            return;
+        }
+
+        const counts = { islam: 0, hinduism: 0 };
+        allStudents.forEach(st => {
+            const rel = norm(st.religion) === "hinduism" || norm(st.religion) === "hindu" ? "hinduism" : "islam";
+            counts[rel]++;
+        });
+
+        const rows = allStudents.map(st => {
+            const sId     = String(st.student_id || st.std_id || st.id || "").trim();
+            const sName   = String(st.student_name || st.name_english || st.name || "Student").trim();
+            const isHindu = norm(st.religion) === "hinduism" || norm(st.religion) === "hindu";
+
+            return `
+            <tr>
+                <td><strong>${esc(sId)}</strong></td>
+                <td><strong>${esc(sName)}</strong></td>
+                <td><span style="font-weight:700;color:#64748b;">${esc(st.class_name || "Class 10")} (${esc(st.section_batch || "SSC 27")})</span></td>
+                <td>
+                    <button type="button" class="te-toggle-pill ${isHindu ? "hindu" : "islam"}"
+                        onclick="window.teToggleReligion('${esc(sId)}', ${!isHindu})">
+                        <i class="fa-solid ${isHindu ? "fa-om" : "fa-star-and-crescent"}"></i>
+                        <span>${isHindu ? "Hinduism" : "Islam"}</span>
+                        <span style="opacity:.65;font-size:.72rem;">(Click to Switch)</span>
+                    </button>
+                </td>
+            </tr>`;
+        }).join("");
+
+        body.innerHTML = `
+        <div class="te-card">
+            <div class="te-title">
+                <div>
+                    <span>Student Religion Setup — IME / HME Paper Filtering</span>
+                    <div style="font-size:.8rem;font-weight:700;color:#059669;margin-top:3px;">
+                        Audience Summary: &nbsp;
+                        <i class="fa-solid fa-star-and-crescent"></i> Islam — ${counts.islam} candidates &nbsp;•&nbsp;
+                        <i class="fa-solid fa-om"></i> Hinduism — ${counts.hinduism} candidates
+                    </div>
+                </div>
+                <input class="te-ctl" style="width:300px;" placeholder="Search student by name or ID…"
+                    oninput="document.querySelectorAll('#te-rel-tbody tr').forEach(r=>r.style.display=r.innerText.toLowerCase().includes(this.value.toLowerCase())?'':'none')">
+            </div>
+            <div class="te-table-wrap">
                 <table class="te-table">
                     <thead>
                         <tr>
@@ -736,14 +1370,13 @@
     }
 
     window.teToggleReligion = async function (sId, makeHindu) {
-        const student = allStudents.find(s => String(s.student_id || s.std_id || s.id || '').trim() === sId);
+        const student = allStudents.find(s => String(s.student_id || s.std_id || s.id || "").trim() === sId);
         if (!student) return;
-
         const prevRel = student.religion;
-        const newRel = makeHindu ? "hinduism" : "islam";
+        const newRel  = makeHindu ? "hinduism" : "islam";
         student.religion = newRel;
-
         try {
+            // SAFE: writes only religion field, never touches cpscl_exam_marks
             await patchJSON(`cpscl_students/${sId}`, { religion: newRel });
             renderReligionSetup();
         } catch (e) {
@@ -753,112 +1386,38 @@
         }
     };
 
-    // -------------------------------------------------------------
-    // SUB-VIEW 4: Exam Duty Auto-Assign Engine
-    // -------------------------------------------------------------
-    function renderDuty() {
-        const body = document.getElementById('te-body');
-        const opts = examList.map(e => `<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.class || '')}) ${esc(e.date || '')}</option>`).join('');
-        body.innerHTML = `
-        <div class="te-card">
-            <div class="te-title"><span>One-Click Auto-Assign Exam Duties</span></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-                <select id="te-duty-exam" class="te-ctl" style="min-width:300px;">${opts || '<option value="">No exams found</option>'}</select>
-                <button class="te-btn" onclick="window.teBuildDutyPlan()"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Assign (Preview)</button>
-                <button class="te-btn green" id="te-confirm-duty" style="display:none;" onclick="window.teConfirmDuty()"><i class="fa-solid fa-cloud-arrow-up"></i> Confirm &amp; Save Duties</button>
-            </div>
-            <div id="te-duty-out" style="overflow-x:auto;"></div>
-        </div>`;
-    }
-
-    window.teBuildDutyPlan = async function () {
-        const examId = document.getElementById('te-duty-exam').value;
-        const exam = examList.find(e => e.id === examId);
-        const out = document.getElementById('te-duty-out');
-        if (!exam) return;
-
-        assignments = (await getJSON('teaching_assignments')) || {};
-        const lookup = new Map();
-        Object.values(assignments).forEach(a => {
-            if (a) lookup.set(`${norm(a.subject)}|${a.group}`, a);
-        });
-
-        const groups = (exam.groups && exam.groups.length ? exam.groups.map(g => g.name) : GROUPS);
-        dutyPlan = [];
-
-        Object.keys(exam.subjects || {}).forEach(sub => {
-            groups.forEach(g => {
-                const hit = lookup.get(`${norm(sub)}|${g}`);
-                dutyPlan.push({
-                    subject: sub,
-                    group: g,
-                    teacherId: hit ? hit.teacherId : null,
-                    teacherName: hit ? hit.teacherName : null
-                });
-            });
-        });
-
-        const matched = dutyPlan.filter(p => p.teacherId).length;
-        out.innerHTML = `
-            <div style="font-weight:700;margin-bottom:8px;color:#334155;">${matched} of ${dutyPlan.length} duties matched with permanent assignments</div>
-            <table class="te-table">
-                <thead><tr><th>Subject</th><th>Group</th><th>Assigned Responsible Teacher</th></tr></thead>
-                <tbody>` +
-            dutyPlan.map(p => `
-                <tr>
-                    <td><strong>${esc(p.subject)}</strong></td>
-                    <td>${esc(p.group)}</td>
-                    <td>${p.teacherId ? `<strong>${esc(p.teacherName)}</strong> <small style="color:#64748b;">(${esc(p.teacherId)})</small>` : '<span class="te-warn"><i class="fa-solid fa-triangle-exclamation"></i> No teacher assigned</span>'}</td>
-                </tr>`).join('') +
-            `</tbody></table>`;
-        document.getElementById('te-confirm-duty').style.display = matched ? 'inline-flex' : 'none';
-    };
-
-    window.teConfirmDuty = async function () {
-        const examId = document.getElementById('te-duty-exam').value;
-        const patch = {};
-        dutyPlan.filter(p => p.teacherId).forEach(p => {
-            patch[cleanKey(`${p.subject}_${p.group}`)] = {
-                subject: p.subject, group: p.group, teacherId: p.teacherId, teacherName: p.teacherName,
-                source: 'auto-assign', assignedAt: new Date().toISOString()
-            };
-        });
-        if (!Object.keys(patch).length) return;
-        if (!confirm(`Save ${Object.keys(patch).length} duty assignments for this exam to Cloud?`)) return;
-        try {
-            await patchJSON(`exam_teacher_assignments/${examId}`, patch);
-            alert("Success: Exam duties saved to Cloud successfully.");
-        } catch (e) {
-            alert("Save failed: " + e.message);
-        }
-    };
-
-    // Optional: Blank Print Teacher Name Insertion
+    /* =======================================================================
+       OPTIONAL HOOK — Blank Print Teacher Name Preservation
+    ======================================================================= */
     const origBlankPrint = window.executeSSC27BlankPrint;
-    if (typeof origBlankPrint === 'function') {
+    if (typeof origBlankPrint === "function") {
         window.executeSSC27BlankPrint = async function () {
-            let teacherLabel = '';
+            let teacherLabel = "";
             try {
-                const g = document.getElementById('s27ModalGroupSelect').value;
-                const s = document.getElementById('s27ModalSubjectSelect').value;
-                const all = (await getJSON('teaching_assignments')) || {};
+                const g   = document.getElementById("s27ModalGroupSelect")?.value;
+                const s   = document.getElementById("s27ModalSubjectSelect")?.value;
+                const all = (await getJSON("teaching_assignments")) || {};
                 const hit = Object.values(all).find(a => a && a.group === g && norm(a.subject) === norm(s));
                 if (hit) teacherLabel = hit.teacherName;
-            } catch (e) { }
+            } catch (_) {}
             origBlankPrint();
             if (teacherLabel) {
-                const f = document.getElementById('s27-print-frame');
-                const bar = f && f.contentWindow.document.querySelector('.meta-bar');
-                if (bar) bar.insertAdjacentHTML('beforeend', `<div>Teacher: ${esc(teacherLabel)}</div>`);
+                const f   = document.getElementById("s27-print-frame");
+                const bar = f && f.contentWindow.document.querySelector(".meta-bar");
+                if (bar) bar.insertAdjacentHTML("beforeend", `<div>Teacher: ${esc(teacherLabel)}</div>`);
             }
         };
     }
 
+    /* -----------------------------------------------------------------------
+       BOOTSTRAP
+    ----------------------------------------------------------------------- */
     function init() {
         injectStyles();
         injectSidebar();
     }
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
     else setTimeout(init, 350);
+
 })();
