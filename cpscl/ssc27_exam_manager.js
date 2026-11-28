@@ -23,6 +23,198 @@
 
     const FIREBASE_BASE_URL = "https://mousumi-computer-default-rtdb.firebaseio.com";
 
+    /* -----------------------------------------------------------------------
+       MODERN IN-APP FLOATING TOASTS & CONFIRMATION MODALS
+    ----------------------------------------------------------------------- */
+    function ensureToastStyles() {
+        if (document.getElementById('cpscl-toast-styles')) return;
+        const style = document.createElement('style');
+        style.id = 'cpscl-toast-styles';
+        style.textContent = `
+            @keyframes cpsclToastSlideDown {
+                from { opacity: 0; transform: translateY(-24px) scale(0.96); }
+                to { opacity: 1; transform: translateY(0) scale(1); }
+            }
+            @keyframes cpsclToastFadeOut {
+                from { opacity: 1; transform: translateY(0) scale(1); }
+                to { opacity: 0; transform: translateY(-16px) scale(0.96); }
+            }
+            @keyframes cpsclModalZoomIn {
+                from { opacity: 0; transform: scale(0.92); }
+                to { opacity: 1; transform: scale(1); }
+            }
+            #cpscl-toast-container {
+                position: fixed;
+                top: 24px;
+                left: 50%;
+                transform: translateX(-50%);
+                z-index: 9999999;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 10px;
+                pointer-events: none;
+                width: 90%;
+                max-width: 420px;
+            }
+            .cpscl-toast {
+                pointer-events: auto;
+                width: 100%;
+                max-width: 420px;
+                background: #ffffff;
+                border-radius: 12px;
+                padding: 12px 16px;
+                display: flex;
+                align-items: flex-start;
+                gap: 12px;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+                font-size: 0.88rem;
+                font-weight: 600;
+                color: #1e293b;
+                box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08);
+                animation: cpsclToastSlideDown 300ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+                transition: opacity 300ms ease, transform 300ms ease;
+                box-sizing: border-box;
+            }
+            .cpscl-toast.success {
+                border: 1.5px solid #a7f3d0;
+                border-left: 5px solid #059669;
+            }
+            .cpscl-toast.error {
+                border: 1.5px solid #fecaca;
+                border-left: 5px solid #dc2626;
+            }
+            .cpscl-toast.info {
+                border: 1.5px solid #bfdbfe;
+                border-left: 5px solid #2563eb;
+            }
+            .cpscl-toast-close {
+                background: none;
+                border: none;
+                color: #94a3b8;
+                cursor: pointer;
+                font-size: 1.1rem;
+                line-height: 1;
+                padding: 0 4px;
+                margin-left: auto;
+                border-radius: 4px;
+                transition: color 0.15s;
+            }
+            .cpscl-toast-close:hover {
+                color: #1e293b;
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    function showToast(message, type = 'success') {
+        ensureToastStyles();
+        let container = document.getElementById('cpscl-toast-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'cpscl-toast-container';
+            document.body.appendChild(container);
+        }
+
+        const toast = document.createElement('div');
+        const isError = type === 'error' || type === 'danger';
+        const isSuccess = !isError && (type === 'success' || !type);
+        toast.className = `cpscl-toast ${isError ? 'error' : (isSuccess ? 'success' : 'info')}`;
+
+        const iconHtml = isError 
+            ? `<i class="fa-solid fa-circle-xmark" style="color: #dc2626; font-size: 1.2rem; margin-top: 1px; flex-shrink: 0;"></i>`
+            : `<i class="fa-solid fa-circle-check" style="color: #059669; font-size: 1.2rem; margin-top: 1px; flex-shrink: 0;"></i>`;
+
+        const formattedMsg = String(message || '').replace(/\n/g, '<br>');
+
+        toast.innerHTML = `
+            ${iconHtml}
+            <div style="flex: 1; line-height: 1.45; word-break: break-word;">${formattedMsg}</div>
+            <button type="button" class="cpscl-toast-close" title="Dismiss">&times;</button>
+        `;
+
+        const closeBtn = toast.querySelector('.cpscl-toast-close');
+        let dismissed = false;
+        const dismiss = () => {
+            if (dismissed) return;
+            dismissed = true;
+            toast.style.animation = 'cpsclToastFadeOut 300ms cubic-bezier(0.16, 1, 0.3, 1) forwards';
+            setTimeout(() => {
+                if (toast.parentNode) toast.parentNode.removeChild(toast);
+            }, 300);
+        };
+
+        if (closeBtn) closeBtn.onclick = dismiss;
+        container.appendChild(toast);
+
+        setTimeout(dismiss, 3200);
+    }
+    window.cpsclShowToast = showToast;
+
+    function showConfirmDialog({ title = "Confirm Action", message = "", confirmText = "Confirm", cancelText = "Cancel", isDestructive = false }) {
+        ensureToastStyles();
+        return new Promise((resolve) => {
+            const overlay = document.createElement('div');
+            overlay.id = 'cpscl-confirm-dialog-overlay';
+            overlay.style.cssText = `
+                position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+                background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px);
+                z-index: 10000000; display: flex; align-items: center; justify-content: center;
+                padding: 20px; box-sizing: border-box;
+                animation: cpsclModalZoomIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
+            `;
+
+            const formattedMsg = String(message || '').replace(/\n/g, '<br>');
+            const headerIcon = isDestructive
+                ? `<div style="width: 46px; height: 46px; border-radius: 50%; background: #fee2e2; color: #dc2626; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0; margin-bottom: 12px;"><i class="fa-solid fa-triangle-exclamation"></i></div>`
+                : `<div style="width: 46px; height: 46px; border-radius: 50%; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0; margin-bottom: 12px;"><i class="fa-solid fa-circle-question"></i></div>`;
+
+            const confirmBtnBg = isDestructive ? '#dc2626' : '#059669';
+            const confirmBtnHover = isDestructive ? '#b91c1c' : '#047857';
+
+            overlay.innerHTML = `
+                <div style="background: #ffffff; border-radius: 16px; width: 100%; max-width: 440px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1); border: 1.5px solid #e2e8f0; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+                    ${headerIcon}
+                    <div style="font-size: 1.05rem; font-weight: 800; color: #0f172a; margin-bottom: 8px;">${title}</div>
+                    <div style="font-size: 0.88rem; color: #475569; line-height: 1.55; margin-bottom: 22px;">${formattedMsg}</div>
+                    <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                        <button type="button" id="cpscl-confirm-cancel" style="background: #ffffff; border: 1.5px solid #cbd5e1; color: #475569; border-radius: 10px; padding: 9px 18px; font-size: 0.88rem; font-weight: 700; cursor: pointer; transition: 0.15s;">${cancelText}</button>
+                        <button type="button" id="cpscl-confirm-ok" style="background: ${confirmBtnBg}; border: none; color: #ffffff; border-radius: 10px; padding: 9px 20px; font-size: 0.88rem; font-weight: 800; cursor: pointer; transition: 0.15s; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">${confirmText}</button>
+                    </div>
+                </div>
+            `;
+
+            document.body.appendChild(overlay);
+
+            const cancelBtn = overlay.querySelector('#cpscl-confirm-cancel');
+            const okBtn = overlay.querySelector('#cpscl-confirm-ok');
+
+            cancelBtn.onmouseover = () => { cancelBtn.style.background = '#f1f5f9'; };
+            cancelBtn.onmouseout = () => { cancelBtn.style.background = '#ffffff'; };
+            okBtn.onmouseover = () => { okBtn.style.background = confirmBtnHover; };
+            okBtn.onmouseout = () => { okBtn.style.background = confirmBtnBg; };
+
+            let resolved = false;
+            const cleanup = (result) => {
+                if (resolved) return;
+                resolved = true;
+                window.removeEventListener('keydown', handleKey);
+                if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+                resolve(result);
+            };
+
+            const handleKey = (e) => {
+                if (e.key === 'Escape') cleanup(false);
+                if (e.key === 'Enter') cleanup(true);
+            };
+            window.addEventListener('keydown', handleKey);
+
+            cancelBtn.onclick = () => cleanup(false);
+            okBtn.onclick = () => cleanup(true);
+        });
+    }
+    window.cpsclShowConfirm = showConfirmDialog;
+
     function cleanFirebaseKey(name) {
         return String(name || '').replace(/[/#$\[\].]/g, '-').trim();
     }
@@ -413,40 +605,138 @@
         }
     }
 
-    async function loadTeacherCache() {
-        if (s27TeacherCache) return s27TeacherCache;
-        try {
-            const res = await fetch(`${FIREBASE_BASE_URL}/cpscl_teachers.json`);
-            if (res.ok) {
-                const data = await res.json();
-                if (data) {
-                    s27TeacherCache = Array.isArray(data) ? data.filter(Boolean) : Object.values(data);
-                    s27TeacherCache = s27TeacherCache.filter(t => t && (t.status !== 'Inactive'));
+    let s27LoadingTeacherCachePromise = null;
+    let s27LoadingAssignmentCachePromise = null;
+    let s27RefreshCachePromise = null;
+
+    async function loadTeacherCache(force = false) {
+        if (!force && s27TeacherCache && s27TeacherCache.length) return s27TeacherCache;
+        if (s27LoadingTeacherCachePromise && !force) return s27LoadingTeacherCachePromise;
+
+        const fetchPromise = (async () => {
+            try {
+                const ts = Date.now();
+                const [res1, res2, res3] = await Promise.all([
+                    fetch(`${FIREBASE_BASE_URL}/cpscl_teachers.json?t=${ts}`, { cache: 'no-cache' }).catch(() => null),
+                    fetch(`${FIREBASE_BASE_URL}/cpscl_teacher_directory.json?t=${ts}`, { cache: 'no-cache' }).catch(() => null),
+                    fetch(`${FIREBASE_BASE_URL}/teachers.json?t=${ts}`, { cache: 'no-cache' }).catch(() => null)
+                ]);
+
+                const teacherMap = new Map();
+                const processList = (raw) => {
+                    if (!raw) return;
+                    const entries = Array.isArray(raw)
+                        ? raw.map((t, idx) => [t ? (t.emp_id || t.empId || t.teacher_id || t.id || idx) : null, t])
+                        : Object.entries(raw);
+
+                    entries.forEach(([k, t]) => {
+                        if (!t || typeof t !== 'object') return;
+                        if (t.status === 'Inactive') return;
+                        const tid = String(t.emp_id || t.empId || t.EMP_ID || t.teacher_id || t.id || k || '').trim();
+                        if (!tid) return;
+                        const tname = String(t.name || t.Name || t.teacher_name || t.name_english || 'Teacher').trim();
+
+                        const existing = teacherMap.get(tid) || {};
+                        const tSubs = (Array.isArray(t.primary_subjects) && t.primary_subjects.length) ? t.primary_subjects : null;
+                        const exSubs = (Array.isArray(existing.primary_subjects) && existing.primary_subjects.length) ? existing.primary_subjects : null;
+                        const primarySubs = (tSubs && exSubs)
+                            ? Array.from(new Set([...exSubs, ...tSubs]))
+                            : (tSubs || exSubs || t.primary_subjects || existing.primary_subjects || []);
+                        const primarySubStr = (t.primary_subject && String(t.primary_subject).trim())
+                            || (existing.primary_subject && String(existing.primary_subject).trim())
+                            || (Array.isArray(primarySubs) && primarySubs.length ? primarySubs.join(', ') : '');
+
+                        teacherMap.set(tid, {
+                            ...existing,
+                            ...t,
+                            id: tid,
+                            emp_id: tid,
+                            teacher_id: tid,
+                            name: tname,
+                            teacher_name: tname,
+                            primary_subjects: Array.isArray(primarySubs) && primarySubs.length ? primarySubs : (primarySubStr ? primarySubStr.split(',').map(s => s.trim()).filter(Boolean) : []),
+                            primary_subject: primarySubStr,
+                            subject: t.subject || existing.subject || primarySubStr
+                        });
+                    });
+                };
+
+                if (res1 && res1.ok) {
+                    try {
+                        const d1 = await res1.json();
+                        processList(d1);
+                    } catch (_) {}
                 }
+                if (res2 && res2.ok) {
+                    try {
+                        const d2 = await res2.json();
+                        processList(d2);
+                    } catch (_) {}
+                }
+                if (res3 && res3.ok) {
+                    try {
+                        const d3 = await res3.json();
+                        processList(d3);
+                    } catch (_) {}
+                }
+
+                s27TeacherCache = Array.from(teacherMap.values());
+                s27TeacherCache.sort((a, b) => (a.teacher_name || '').localeCompare(b.teacher_name || ''));
+            } catch (e) {
+                console.warn("Teacher fetch error:", e);
             }
-        } catch (e) {
-            console.warn("Teacher fetch error:", e);
-        }
-        if (!s27TeacherCache) s27TeacherCache = [];
-        return s27TeacherCache;
+            if (!s27TeacherCache) s27TeacherCache = [];
+            return s27TeacherCache;
+        })();
+
+        s27LoadingTeacherCachePromise = fetchPromise;
+        const result = await fetchPromise;
+        s27LoadingTeacherCachePromise = null;
+        return result;
     }
 
-    async function loadAssignmentCache() {
-        if (s27AssignmentCache) return s27AssignmentCache;
-        try {
-            const res = await fetch(`${FIREBASE_BASE_URL}/teaching_assignments.json`);
-            if (res.ok) {
-                const data = await res.json();
-                if (data) {
-                    s27AssignmentCache = data;
+    async function loadAssignmentCache(force = false) {
+        if (!force && s27AssignmentCache && Object.keys(s27AssignmentCache).length) return s27AssignmentCache;
+        if (s27LoadingAssignmentCachePromise && !force) return s27LoadingAssignmentCachePromise;
+
+        const fetchPromise = (async () => {
+            try {
+                const ts = Date.now();
+                const res = await fetch(`${FIREBASE_BASE_URL}/teaching_assignments.json?t=${ts}`, { cache: 'no-cache' });
+                if (res.ok) {
+                    const data = await res.json();
+                    s27AssignmentCache = data || {};
                 }
+            } catch (e) {
+                console.warn("Assignment cache fetch error:", e);
             }
-        } catch (e) {
-            console.warn("Assignment cache fetch error:", e);
-        }
-        if (!s27AssignmentCache) s27AssignmentCache = {};
-        return s27AssignmentCache;
+            if (!s27AssignmentCache) s27AssignmentCache = {};
+            return s27AssignmentCache;
+        })();
+
+        s27LoadingAssignmentCachePromise = fetchPromise;
+        const result = await fetchPromise;
+        s27LoadingAssignmentCachePromise = null;
+        return result;
     }
+
+    async function silentRefreshTeacherCache() {
+        try {
+            s27RefreshCachePromise = Promise.all([
+                loadTeacherCache(true),
+                loadAssignmentCache(true)
+            ]);
+            await s27RefreshCachePromise;
+            if (s27BatchSelectedSubjects && s27BatchSelectedSubjects.size > 0) {
+                await renderBatchResolverBox();
+            }
+        } catch (err) {
+            console.warn("Silent teacher cache refresh error:", err);
+        } finally {
+            s27RefreshCachePromise = null;
+        }
+    }
+    window.silentRefreshSSC27TeacherCache = silentRefreshTeacherCache;
 
     async function getRealStudents() {
         let allStudents = [];
@@ -580,17 +870,46 @@
     function matchAssignmentRecord(rec, subject, group) {
         if (!rec) return false;
         const recSub = String(rec.subject || rec.subjectName || '').trim();
-        const recGrp = String(rec.group || rec.groupName || '').trim();
         const sub = String(subject || '').trim();
-        const grp = String(group || '').trim();
 
-        const normG = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-        const grpMatch = cleanFirebaseKey(recGrp).toLowerCase() === cleanFirebaseKey(grp).toLowerCase() ||
-                         normG(recGrp) === normG(grp);
+        const normG = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const recG  = normG(rec.group || rec.groupName || '');
+        const slotG = normG(group || '');
+
+        let grpMatch = !recG || recG === 'all' || recG === 'allgroups' || recG === slotG ||
+                       cleanFirebaseKey(rec.group || '').toLowerCase() === cleanFirebaseKey(group || '').toLowerCase();
+
+        const isBiz = g => g.includes('business') || g.includes('commerce') || g.includes('groupd');
+        const isHum = g => g.includes('humanities') || g.includes('arts') || g.includes('groupe');
+        const isSci = g => g.includes('science') || g.includes('groupa') || g.includes('groupb') || g.includes('groupc');
+
+        if (!grpMatch) {
+            if (isBiz(recG) && isBiz(slotG)) grpMatch = true;
+            else if (isHum(recG) && isHum(slotG)) grpMatch = true;
+            else if (isSci(recG) && isSci(slotG)) {
+                const getSec = g => (g.includes('groupa') ? 'a' : g.includes('groupb') ? 'b' : g.includes('groupc') ? 'c' : '');
+                grpMatch = !getSec(recG) || !getSec(slotG) || getSec(recG) === getSec(slotG);
+            }
+        }
         if (!grpMatch) return false;
 
-        if (cleanFirebaseKey(recSub).toLowerCase() === cleanFirebaseKey(sub).toLowerCase()) return true;
-        if (normG(recSub) === normG(sub)) return true;
+        const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const cleanSub = cleanFirebaseKey(sub).toLowerCase();
+        const targetSubNorm = norm(sub);
+        const rNorm = norm(recSub);
+
+        if (cleanFirebaseKey(recSub).toLowerCase() === cleanSub) return true;
+        if (rNorm === targetSubNorm) return true;
+        if (rNorm.replace('and', '') === targetSubNorm.replace('and', '')) return true;
+        if (recSub.includes(',')) {
+            const parts = recSub.split(',').map(p => p.trim());
+            if (parts.some(p => {
+                const pn = norm(p);
+                return pn === targetSubNorm || pn.replace('and', '') === targetSubNorm.replace('and', '') || cleanFirebaseKey(p).toLowerCase() === cleanSub;
+            })) {
+                return true;
+            }
+        }
         if (window.CPSCL_MASTER && typeof window.CPSCL_MASTER.subjectKey === 'function') {
             const k1 = window.CPSCL_MASTER.subjectKey(recSub);
             const k2 = window.CPSCL_MASTER.subjectKey(sub);
@@ -599,38 +918,137 @@
         return false;
     }
 
+    function teacherMatchesSubject(t, subject) {
+        if (!t || !subject) return false;
+        const normSub = String(subject).trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+        const cleanSub = cleanFirebaseKey(subject).toLowerCase();
+
+        const checkMatch = (val) => {
+            if (!val) return false;
+            if (Array.isArray(val)) {
+                return val.some(item => checkMatch(item));
+            }
+            if (typeof val === 'string') {
+                const s = val.trim();
+                if (!s) return false;
+                const normVal = s.toLowerCase().replace(/[^a-z0-9]/g, '');
+                if (s === subject || s.toLowerCase() === String(subject).trim().toLowerCase()) return true;
+                if (normVal && normVal === normSub) return true;
+                if (normVal && normVal.replace('and', '') === normSub.replace('and', '')) return true;
+                if (cleanFirebaseKey(s).toLowerCase() === cleanSub) return true;
+                if (s.includes(',')) {
+                    const parts = s.split(',').map(p => p.trim());
+                    if (parts.some(p => checkMatch(p))) return true;
+                }
+                if (window.CPSCL_MASTER && typeof window.CPSCL_MASTER.subjectKey === 'function') {
+                    const k1 = window.CPSCL_MASTER.subjectKey(s);
+                    const k2 = window.CPSCL_MASTER.subjectKey(subject);
+                    if (k1 && k2 && k1 === k2) return true;
+                }
+            }
+            return false;
+        };
+
+        if (checkMatch(t.primary_subjects)) return true;
+        if (checkMatch(t.primary_subject)) return true;
+        if (checkMatch(t.subjects)) return true;
+        if (checkMatch(t.subject)) return true;
+        return false;
+    }
+
     async function resolveTeachersForSlot(subject, group) {
+        if (s27RefreshCachePromise) {
+            try { await s27RefreshCachePromise; } catch (_) {}
+        }
         const [teachers, assignments] = await Promise.all([loadTeacherCache(), loadAssignmentCache()]);
 
-        const subKey = cleanFirebaseKey(subject);
-        const grpKey = cleanFirebaseKey(group);
-        const matchKey = `${subKey}_${grpKey}`;
+        const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const cleanSub = cleanFirebaseKey(subject).toLowerCase();
+        const targetSubNorm = norm(subject);
 
-        // Look in teaching_assignments for direct & normalized match
+        const isSubMatch = (recSub) => {
+            if (!recSub) return false;
+            const rNorm = norm(recSub);
+            if (rNorm === targetSubNorm) return true;
+            if (cleanFirebaseKey(recSub).toLowerCase() === cleanSub) return true;
+            if (rNorm.replace('and', '') === targetSubNorm.replace('and', '')) return true;
+            if (String(recSub).includes(',')) {
+                const parts = String(recSub).split(',').map(p => p.trim());
+                if (parts.some(p => isSubMatch(p))) return true;
+            }
+            if (window.CPSCL_MASTER && typeof window.CPSCL_MASTER.subjectKey === 'function') {
+                const k1 = window.CPSCL_MASTER.subjectKey(recSub);
+                const k2 = window.CPSCL_MASTER.subjectKey(subject);
+                if (k1 && k2 && k1 === k2) return true;
+            }
+            return false;
+        };
+
         let matched = [];
+
+        // Tier 1: Match assignments with group + subject
         if (assignments && typeof assignments === 'object') {
             Object.values(assignments).forEach(rec => {
+                if (!rec || !isSubMatch(rec.subject || rec.subjectName)) return;
                 if (matchAssignmentRecord(rec, subject, group)) {
-                    matched.push({
-                        ...rec,
-                        teacherId: rec.teacherId || rec.empId || rec.teacher_id || rec.emp_id || rec.id || '',
-                        teacherName: rec.teacherName || rec.name || rec.teacher_name || 'Teacher'
-                    });
+                    const tId = String(rec.teacherId || rec.empId || rec.teacher_id || rec.emp_id || rec.id || '').trim();
+                    const tName = String(rec.teacherName || rec.name || rec.teacher_name || 'Teacher').trim();
+                    if (tId) matched.push({ ...rec, teacherId: tId, teacherName: tName, empId: tId });
                 }
             });
         }
 
-        // Deduplicate matched by teacherId
+        // Tier 2: If no exact group match, fallback to ANY assignment matching subject
+        if (matched.length === 0 && assignments && typeof assignments === 'object') {
+            Object.values(assignments).forEach(rec => {
+                if (!rec || !isSubMatch(rec.subject || rec.subjectName)) return;
+                const tId = String(rec.teacherId || rec.empId || rec.teacher_id || rec.emp_id || rec.id || '').trim();
+                const tName = String(rec.teacherName || rec.name || rec.teacher_name || 'Teacher').trim();
+                if (tId) matched.push({ ...rec, teacherId: tId, teacherName: tName, empId: tId });
+            });
+        }
+
+        // Tier 3: Match teacher profile primary_subjects / subject fields & assignments scan
+        if (teachers && Array.isArray(teachers)) {
+            teachers.forEach(t => {
+                const tId = String(t.teacher_id || t.emp_id || t.empId || t.id || '').trim();
+                const hasAssignmentMatch = Boolean(tId && assignments && typeof assignments === 'object' &&
+                    Object.values(assignments).some(a => {
+                        if (!a) return false;
+                        const aId = String(a.teacherId || a.empId || a.teacher_id || a.emp_id || a.id || '').trim();
+                        return aId === tId && isSubMatch(a.subject || a.subjectName);
+                    }));
+                if (teacherMatchesSubject(t, subject) || hasAssignmentMatch) {
+                    const tName = String(t.name || t.Name || t.teacher_name || t.name_english || 'Teacher').trim();
+                    if (tId) matched.push({ ...t, teacherId: tId, teacherName: tName, empId: tId });
+                }
+            });
+        }
+
+        // Deduplicate by teacherId
         const seenIds = new Set();
         matched = matched.filter(t => {
-            const id = t.teacherId || t.empId || t.id;
+            const id = String(t.teacherId || t.empId || t.id || '').trim();
             if (!id || seenIds.has(id)) return false;
             seenIds.add(id);
             return true;
         });
 
-        return { matched, teachers, matchKey };
+        // Enrich teacher names from teachers cache if missing or placeholder
+        matched.forEach(m => {
+            const mId = String(m.teacherId || m.empId || m.id || '').trim();
+            const full = (teachers || []).find(t => String(t.teacher_id || t.emp_id || t.id || '').trim() === mId);
+            if (full) {
+                m.teacherName = full.teacher_name || full.name || m.teacherName;
+                if (!m.empId || m.empId === 'EMP-?') {
+                    m.empId = full.emp_id || full.id || m.teacherId;
+                }
+            }
+        });
+
+        return { matched, teachers, matchKey: `${cleanSub}_${cleanFirebaseKey(group)}` };
     }
+    window.resolveTeachersForSlot = resolveTeachersForSlot;
 
     // =========================================================================
     // MAIN UI RENDER
@@ -725,10 +1143,10 @@
                                 </div>
 
                                 <!-- Routine Group Selection -->
-                                <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 12px;">
+                                <div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 8px;">
                                     <div style="width: 280px;">
                                         <label style="font-size: 0.82rem; font-weight: 700; color: #0f172a; display: block; margin-bottom: 4px;">Routine Group *</label>
-                                        <select id="s27SlotGroup" class="s27-control" onchange="window.onSlotGroupChange()">
+                                        <select id="s27SlotGroup" class="s27-control" onchange="window.onSlotGroupChange(this.value)">
                                             <option value="">— Select Routine Group —</option>
                                             <option value="Group A (Science)">Group A (Science)</option>
                                             <option value="Group B (Science)">Group B (Science)</option>
@@ -738,6 +1156,18 @@
                                         </select>
                                     </div>
                                     <div id="s27GroupTrackBadgeContainer" style="margin-top: 22px;"></div>
+                                </div>
+
+                                <!-- Quick Group Selection Pills -->
+                                <div style="margin-bottom: 12px;">
+                                    <span style="font-size:0.75rem; font-weight:700; color:#64748b; margin-bottom:5px; display:block;">Quick Select Group:</span>
+                                    <div class="s27-pills-box" id="s27RoutineGroupPills" style="margin-top:2px; margin-bottom:6px;">
+                                        <button type="button" class="s27-pill-interactive s27-group-pill" data-group="Group A (Science)" onclick="window.selectRoutineGroupPill('Group A (Science)')">Group A (Science)</button>
+                                        <button type="button" class="s27-pill-interactive s27-group-pill" data-group="Group B (Science)" onclick="window.selectRoutineGroupPill('Group B (Science)')">Group B (Science)</button>
+                                        <button type="button" class="s27-pill-interactive s27-group-pill" data-group="Group C (Science)" onclick="window.selectRoutineGroupPill('Group C (Science)')">Group C (Science)</button>
+                                        <button type="button" class="s27-pill-interactive s27-group-pill" data-group="Group D (Humanities)" onclick="window.selectRoutineGroupPill('Group D (Humanities)')">Group D (Humanities)</button>
+                                        <button type="button" class="s27-pill-interactive s27-group-pill" data-group="Group D (Business Studies)" onclick="window.selectRoutineGroupPill('Group D (Business Studies)')">Group D (Business Studies)</button>
+                                    </div>
                                 </div>
 
                                 <!-- Filtered Subject Pills Container -->
@@ -1052,6 +1482,7 @@
         initSlotSubjectDropdown();
         loadTeacherCache();
         loadAssignmentCache();
+        silentRefreshTeacherCache();
         await loadSSC27ExamsFromCloud();
     }
 
@@ -1069,6 +1500,9 @@
                 content.classList.toggle('active', tabKey === t);
             }
         });
+        if (tabKey === 'tab1') {
+            silentRefreshTeacherCache();
+        }
         if (tabKey === 'tab2') {
             populateSSC27ExamDropdown();
             window.loadSSC27StudentAllocation();
@@ -1094,9 +1528,26 @@
         }
     }
 
-    window.onSlotGroupChange = function () {
-        const group = (document.getElementById('s27SlotGroup') || {}).value;
+    window.onSlotGroupChange = function (explicitGroup) {
+        const slotGroupSelect = document.getElementById('s27SlotGroup');
+        if (explicitGroup && slotGroupSelect && slotGroupSelect.value !== explicitGroup) {
+            slotGroupSelect.value = explicitGroup;
+        }
+        const group = (slotGroupSelect || {}).value;
         s27BatchSelectedSubjects.clear();
+
+        // Update active class on group pills if present
+        document.querySelectorAll('.s27-group-pill').forEach(pill => {
+            const pillGrp = pill.getAttribute('data-group');
+            if (pillGrp === group) {
+                pill.classList.add('selected');
+            } else {
+                pill.classList.remove('selected');
+            }
+        });
+
+        // Trigger silent live background re-fetch so newly assigned subjects in Teacher Directory are instantly visible
+        silentRefreshTeacherCache();
 
         const trackBadgeContainer = document.getElementById('s27GroupTrackBadgeContainer');
         const pillActionBtns = document.getElementById('s27PillActionBtns');
@@ -1122,6 +1573,12 @@
 
         renderSubjectPills();
         renderBatchResolverBox();
+    };
+
+    window.selectRoutineGroupPill = function (group) {
+        const sel = document.getElementById('s27SlotGroup');
+        if (sel) sel.value = group;
+        window.onSlotGroupChange(group);
     };
 
     window.onSlotGroupOrSubjectChange = window.onSlotGroupChange;
@@ -1312,11 +1769,11 @@
     window.addAllSelectedToRoutine = function () {
         const group = (document.getElementById('s27SlotGroup') || {}).value;
         if (!group) {
-            alert("Please select a Routine Group first.");
+            showToast("Please select a Routine Group first.", "error");
             return;
         }
         if (s27BatchSelectedSubjects.size === 0) {
-            alert("Please select at least one subject to add.");
+            showToast("Please select at least one subject to add.", "error");
             return;
         }
 
@@ -1357,7 +1814,7 @@
             }
 
             if (!teacherId) {
-                alert(`Please select an assigned teacher for "${subject}".`);
+                showToast(`Please select an assigned teacher for "${subject}".`, "error");
                 return;
             }
 
@@ -1391,19 +1848,28 @@
         renderSubjectPills();
         renderBatchResolverBox();
         renderStagedSlots();
+        showToast(`Added ${newSlots.length} subject slot(s) to ${group} routine.`, "success");
     };
 
     window.addSlotToRoutine = function () {
         window.addAllSelectedToRoutine();
     };
 
-    window.clearStagedSlots = function () {
+    window.clearStagedSlots = async function () {
         if (s27StagedSlots.length === 0) return;
-        if (!confirm("Clear all staged slots?")) return;
+        const confirmed = await showConfirmDialog({
+            title: "Clear Staged Slots",
+            message: "Are you sure you want to clear all staged routine slots?",
+            confirmText: "Clear All",
+            cancelText: "Cancel",
+            isDestructive: true
+        });
+        if (!confirmed) return;
         s27StagedSlots = [];
         s27CurrentRoutine = s27StagedSlots;
         window.s27CurrentRoutine = s27CurrentRoutine;
         renderStagedSlots();
+        showToast("All staged routine slots cleared.", "info");
     };
 
     window.removeStagedSlot = function (idx) {
@@ -1497,7 +1963,7 @@
         const date = document.getElementById('s27ExamDate').value;
 
         if (s27StagedSlots.length === 0) {
-            alert("Please add at least one subject slot using the Slot Builder before saving!");
+            showToast("Please add at least one subject slot using the Slot Builder before saving!", "error");
             return;
         }
 
@@ -1579,7 +2045,7 @@
                 });
             }
 
-            alert(`Success! Exam "${name}" saved and synced to Firebase Cloud. ${Object.keys(dutyAssignments).length} teacher duty record(s) written.`);
+            showToast(`Success! Exam "${name}" saved and synced to Firebase Cloud. ${Object.keys(dutyAssignments).length} teacher duty record(s) written.`, "success");
 
             // Reset form
             document.getElementById('s27ExamForm').reset();
@@ -1600,7 +2066,7 @@
             window.switchSSC27Tab('tab4');
 
         } catch (err) {
-            alert("Save failed! Reason: " + err.message);
+            showToast("Save failed! Reason: " + err.message, "error");
         } finally {
             submitBtn.disabled = false;
             submitBtn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> Save Exam &amp; Sync to Firebase Cloud`;
@@ -1664,36 +2130,9 @@
         return cleanFirebaseKey(subject + '_' + group);
     }
 
-    // Helper: teacher resolver scoped to edit modal (re-uses global caches)
+    // Helper: teacher resolver scoped to edit modal (re-uses global caches & primary_subjects)
     async function resolveEditModalTeacher(subject, group) {
-        const teachers = s27EditTeacherCache || await (async () => {
-            const r = await fetch(`${FIREBASE_BASE_URL}/cpscl_teachers.json`);
-            const d = r.ok ? await r.json() : null;
-            const list = d ? (Array.isArray(d) ? d.filter(Boolean) : Object.values(d)) : [];
-            s27EditTeacherCache = list.filter(t => t && t.status !== 'Inactive');
-            return s27EditTeacherCache;
-        })();
-
-        const assignments = s27EditAssignmentCache || await (async () => {
-            const r = await fetch(`${FIREBASE_BASE_URL}/teaching_assignments.json`);
-            const d = r.ok ? await r.json() : null;
-            s27EditAssignmentCache = d || {};
-            return s27EditAssignmentCache;
-        })();
-
-        const subKey = cleanFirebaseKey(subject);
-        const grpKey = cleanFirebaseKey(group);
-        const matched = [];
-        if (assignments && typeof assignments === 'object') {
-            Object.values(assignments).forEach(rec => {
-                if (!rec) return;
-                if (cleanFirebaseKey(rec.subject || rec.subjectName || '') === subKey &&
-                    cleanFirebaseKey(rec.group || rec.groupName || '') === grpKey) {
-                    matched.push(rec);
-                }
-            });
-        }
-        return { matched, teachers };
+        return await resolveTeachersForSlot(subject, group);
     }
 
     // Requirement §2-A: Open modal, populate meta, load/reconstruct slots
@@ -1864,7 +2303,7 @@
         const teacherName = (document.getElementById('s27EditResolvedTeacherName') || {}).value || 'Unassigned';
 
         if (!group || !subject) {
-            alert('Please select both a Routine Group and a Subject before adding a slot.');
+            showToast('Please select both a Routine Group and a Subject before adding a slot.', 'error');
             return;
         }
 
@@ -1957,9 +2396,9 @@
         const newTitle   = titleInput ? titleInput.value.trim() : (exam.name || '');
         const newDate    = dateInput  ? dateInput.value.trim()  : (exam.date || '');
 
-        if (!newTitle) { alert('Exam Title cannot be empty!'); return; }
-        if (!newDate)  { alert('Exam Date cannot be empty!');  return; }
-        if (s27EditingRoutine.length === 0) { alert('Exam must have at least one routine slot!'); return; }
+        if (!newTitle) { showToast('Exam Title cannot be empty!', 'error'); return; }
+        if (!newDate)  { showToast('Exam Date cannot be empty!', 'error');  return; }
+        if (s27EditingRoutine.length === 0) { showToast('Exam must have at least one routine slot!', 'error'); return; }
 
         // Build updatedSubjects map and totalMarks from s27EditingRoutine
         const updatedSubjects = {};
@@ -2039,13 +2478,13 @@
             const removedCount = s27EditRemovedKeys.length;
             const activeCount  = Object.keys(dutyPatch).filter(k => dutyPatch[k] !== null).length;
 
-            alert(`Success! Exam "${newTitle}" updated.\n• ${s27EditingRoutine.length} routine slot(s) saved.\n• ${activeCount} duty record(s) written.\n• ${removedCount} outdated duty record(s) purged from teacher portal.`);
+            showToast(`Success! Exam "${newTitle}" updated.\n• ${s27EditingRoutine.length} routine slot(s) saved.\n• ${activeCount} duty record(s) written.\n• ${removedCount} outdated duty record(s) purged from teacher portal.`, "success");
             window.closeSSC27EditModal();
             renderSSC27ExamList();
             populateSSC27ExamDropdown();
             populatePrintExamDropdown();
         } catch (err) {
-            alert('Update failed: ' + err.message);
+            showToast('Update failed: ' + err.message, 'error');
         } finally {
             if (saveBtn) {
                 saveBtn.disabled = false;
@@ -2067,20 +2506,28 @@
             });
             exam.status = newStatus;
             renderSSC27ExamList();
+            showToast(`Exam status updated to ${newStatus}.`, "success");
         } catch (e) {
-            alert("Status update failed: " + e.message);
+            showToast("Status update failed: " + e.message, "error");
         }
     };
 
     window.deleteSSC27Exam = async function (id) {
-        if (!confirm("Are you sure you want to permanently delete this exam from Cloud?")) return;
+        const confirmed = await showConfirmDialog({
+            title: "Delete Exam Permanently",
+            message: "Are you sure you want to permanently delete this exam from Cloud? This action cannot be undone.",
+            confirmText: "Delete Exam",
+            cancelText: "Cancel",
+            isDestructive: true
+        });
+        if (!confirmed) return;
         try {
             await fetch(`${FIREBASE_BASE_URL}/cpscl_ssc27_exams/${id}.json`, { method: 'DELETE' });
             await fetch(`${FIREBASE_BASE_URL}/cpscl_exams/${id}.json`, { method: 'DELETE' });
-            alert("Exam deleted successfully from Firebase Cloud!");
+            showToast("Exam deleted successfully from Firebase Cloud!", "success");
             await loadSSC27ExamsFromCloud();
         } catch (e) {
-            alert("Delete failed: " + e.message);
+            showToast("Delete failed: " + e.message, "error");
         }
     };
 
@@ -2190,7 +2637,7 @@
     window.executeSSC27BlankPrint = function () {
         const examId = (document.getElementById('s27PrintExamSelect') || {}).value;
         const exam = s27ExamRegistry.find(x => x.id === examId);
-        if (!exam) { alert("Please select an exam first!"); return; }
+        if (!exam) { showToast("Please select an exam first!", "error"); return; }
 
         const grpSel = document.getElementById('s27PrintGroupSelect');
         const subSel = document.getElementById('s27PrintSubjectSelect');
@@ -2198,11 +2645,11 @@
         const subName = subSel ? subSel.value : '';
         const fullMark = (subSel && subSel.options[subSel.selectedIndex]) ? (subSel.options[subSel.selectedIndex].getAttribute('data-mark') || '20') : '20';
 
-        if (!targetGroup || !subName) { alert("Please select a group and subject!"); return; }
+        if (!targetGroup || !subName) { showToast("Please select a group and subject!", "error"); return; }
 
         const printStudents = s27AllocatedStudents.filter(s => s.group === targetGroup);
         if (printStudents.length === 0) {
-            alert(`No students found in ${targetGroup}! Please load seating in Tab 2 first.`);
+            showToast(`No students found in ${targetGroup}! Please load seating in Tab 2 first.`, "error");
             return;
         }
 
@@ -2610,12 +3057,12 @@
 
     window.moveSelectedStudentToGroup = async function () {
         if (!s27SelectedStudentId) {
-            alert("Please select a student from the table first!");
+            showToast("Please select a student from the table first!", "error");
             return;
         }
         const targetGroup = document.getElementById('s27TransferGroupSelect').value;
         if (!targetGroup) {
-            alert("Please select a target group to transfer!");
+            showToast("Please select a target group to transfer!", "error");
             return;
         }
 

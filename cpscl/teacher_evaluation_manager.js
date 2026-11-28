@@ -31,13 +31,223 @@
     ];
 
     /* -----------------------------------------------------------------------
+       MODERN IN-APP FLOATING TOASTS & CONFIRMATION MODALS
+    ----------------------------------------------------------------------- */
+    function ensureToastStyles() {
+        if (document.getElementById('cpscl-toast-styles')) return;
+        const style = document.createElement('style');
+        style.id = 'cpscl-toast-styles';
+        style.textContent = `
+            @keyframes cpsclToastSlideDown {
+                from { opacity: 0; transform: translateY(-24px) scale(0.96); }
+                to { opacity: 1; transform: translateY(0) scale(1); }
+            }
+            @keyframes cpsclToastFadeOut {
+                from { opacity: 1; transform: translateY(0) scale(1); }
+                to { opacity: 0; transform: translateY(-16px) scale(0.96); }
+            }
+            @keyframes cpsclModalZoomIn {
+                from { opacity: 0; transform: scale(0.92); }
+                to { opacity: 1; transform: scale(1); }
+            }
+            #cpscl-toast-container {
+                position: fixed;
+                top: 24px;
+                left: 50%;
+                transform: translateX(-50%);
+                z-index: 9999999;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 10px;
+                pointer-events: none;
+                width: 90%;
+                max-width: 420px;
+            }
+            .cpscl-toast {
+                pointer-events: auto;
+                width: 100%;
+                max-width: 420px;
+                background: #ffffff;
+                border-radius: 12px;
+                padding: 12px 16px;
+                display: flex;
+                align-items: flex-start;
+                gap: 12px;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+                font-size: 0.88rem;
+                font-weight: 600;
+                color: #1e293b;
+                box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08);
+                animation: cpsclToastSlideDown 300ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+                transition: opacity 300ms ease, transform 300ms ease;
+                box-sizing: border-box;
+            }
+            .cpscl-toast.success {
+                border: 1.5px solid #a7f3d0;
+                border-left: 5px solid #059669;
+            }
+            .cpscl-toast.error {
+                border: 1.5px solid #fecaca;
+                border-left: 5px solid #dc2626;
+            }
+            .cpscl-toast.info {
+                border: 1.5px solid #bfdbfe;
+                border-left: 5px solid #2563eb;
+            }
+            .cpscl-toast-close {
+                background: none;
+                border: none;
+                color: #94a3b8;
+                cursor: pointer;
+                font-size: 1.1rem;
+                line-height: 1;
+                padding: 0 4px;
+                margin-left: auto;
+                border-radius: 4px;
+                transition: color 0.15s;
+            }
+            .cpscl-toast-close:hover {
+                color: #1e293b;
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    function showToast(message, type = 'success') {
+        if (typeof window.cpsclShowToast === 'function' && window.cpsclShowToast !== showToast) {
+            window.cpsclShowToast(message, type);
+            return;
+        }
+        ensureToastStyles();
+        let container = document.getElementById('cpscl-toast-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'cpscl-toast-container';
+            document.body.appendChild(container);
+        }
+
+        const toast = document.createElement('div');
+        const isError = type === 'error' || type === 'danger';
+        const isSuccess = !isError && (type === 'success' || !type);
+        toast.className = `cpscl-toast ${isError ? 'error' : (isSuccess ? 'success' : 'info')}`;
+
+        const iconHtml = isError 
+            ? `<i class="fa-solid fa-circle-xmark" style="color: #dc2626; font-size: 1.2rem; margin-top: 1px; flex-shrink: 0;"></i>`
+            : `<i class="fa-solid fa-circle-check" style="color: #059669; font-size: 1.2rem; margin-top: 1px; flex-shrink: 0;"></i>`;
+
+        const formattedMsg = String(message || '').replace(/\n/g, '<br>');
+
+        toast.innerHTML = `
+            ${iconHtml}
+            <div style="flex: 1; line-height: 1.45; word-break: break-word;">${formattedMsg}</div>
+            <button type="button" class="cpscl-toast-close" title="Dismiss">&times;</button>
+        `;
+
+        const closeBtn = toast.querySelector('.cpscl-toast-close');
+        let dismissed = false;
+        const dismiss = () => {
+            if (dismissed) return;
+            dismissed = true;
+            toast.style.animation = 'cpsclToastFadeOut 300ms cubic-bezier(0.16, 1, 0.3, 1) forwards';
+            setTimeout(() => {
+                if (toast.parentNode) toast.parentNode.removeChild(toast);
+            }, 300);
+        };
+
+        if (closeBtn) closeBtn.onclick = dismiss;
+        container.appendChild(toast);
+
+        setTimeout(dismiss, 3200);
+    }
+    window.cpsclShowToast = showToast;
+
+    function showConfirmDialog({ title = "Confirm Action", message = "", confirmText = "Confirm", cancelText = "Cancel", isDestructive = false }) {
+        if (typeof window.cpsclShowConfirm === 'function' && window.cpsclShowConfirm !== showConfirmDialog) {
+            return window.cpsclShowConfirm({ title, message, confirmText, cancelText, isDestructive });
+        }
+        ensureToastStyles();
+        return new Promise((resolve) => {
+            const overlay = document.createElement('div');
+            overlay.id = 'cpscl-confirm-dialog-overlay';
+            overlay.style.cssText = `
+                position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+                background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px);
+                z-index: 10000000; display: flex; align-items: center; justify-content: center;
+                padding: 20px; box-sizing: border-box;
+                animation: cpsclModalZoomIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
+            `;
+
+            const formattedMsg = String(message || '').replace(/\n/g, '<br>');
+            const headerIcon = isDestructive
+                ? `<div style="width: 46px; height: 46px; border-radius: 50%; background: #fee2e2; color: #dc2626; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0; margin-bottom: 12px;"><i class="fa-solid fa-triangle-exclamation"></i></div>`
+                : `<div style="width: 46px; height: 46px; border-radius: 50%; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0; margin-bottom: 12px;"><i class="fa-solid fa-circle-question"></i></div>`;
+
+            const confirmBtnBg = isDestructive ? '#dc2626' : '#059669';
+            const confirmBtnHover = isDestructive ? '#b91c1c' : '#047857';
+
+            overlay.innerHTML = `
+                <div style="background: #ffffff; border-radius: 16px; width: 100%; max-width: 440px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1); border: 1.5px solid #e2e8f0; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+                    ${headerIcon}
+                    <div style="font-size: 1.05rem; font-weight: 800; color: #0f172a; margin-bottom: 8px;">${title}</div>
+                    <div style="font-size: 0.88rem; color: #475569; line-height: 1.55; margin-bottom: 22px;">${formattedMsg}</div>
+                    <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                        <button type="button" id="cpscl-confirm-cancel" style="background: #ffffff; border: 1.5px solid #cbd5e1; color: #475569; border-radius: 10px; padding: 9px 18px; font-size: 0.88rem; font-weight: 700; cursor: pointer; transition: 0.15s;">${cancelText}</button>
+                        <button type="button" id="cpscl-confirm-ok" style="background: ${confirmBtnBg}; border: none; color: #ffffff; border-radius: 10px; padding: 9px 20px; font-size: 0.88rem; font-weight: 800; cursor: pointer; transition: 0.15s; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">${confirmText}</button>
+                    </div>
+                </div>
+            `;
+
+            document.body.appendChild(overlay);
+
+            const cancelBtn = overlay.querySelector('#cpscl-confirm-cancel');
+            const okBtn = overlay.querySelector('#cpscl-confirm-ok');
+
+            cancelBtn.onmouseover = () => { cancelBtn.style.background = '#f1f5f9'; };
+            cancelBtn.onmouseout = () => { cancelBtn.style.background = '#ffffff'; };
+            okBtn.onmouseover = () => { okBtn.style.background = confirmBtnHover; };
+            okBtn.onmouseout = () => { okBtn.style.background = confirmBtnBg; };
+
+            let resolved = false;
+            const cleanup = (result) => {
+                if (resolved) return;
+                resolved = true;
+                window.removeEventListener('keydown', handleKey);
+                if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+                resolve(result);
+            };
+
+            const handleKey = (e) => {
+                if (e.key === 'Escape') cleanup(false);
+                if (e.key === 'Enter') cleanup(true);
+            };
+            window.addEventListener('keydown', handleKey);
+
+            cancelBtn.onclick = () => cleanup(false);
+            okBtn.onclick = () => cleanup(true);
+        });
+    }
+    window.cpsclShowConfirm = showConfirmDialog;
+
+    /* -----------------------------------------------------------------------
        UTILITY HELPERS
     ----------------------------------------------------------------------- */
     const cleanKey = s  => String(s || "").replace(/[/#$\[\].]/g, "-").replace(/\s+/g, "_").trim();
     const norm     = s  => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
     const esc      = s  => String(s == null ? "" : s).replace(/[&<>"']/g, c =>
         ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const asList   = d  => !d ? [] : (Array.isArray(d) ? d.filter(Boolean) : Object.values(d));
+    const asList   = d  => {
+        if (!d) return [];
+        if (Array.isArray(d)) return d.filter(Boolean);
+        if (typeof d === "object") {
+            return Object.entries(d).map(([k, v]) => {
+                if (!v || typeof v !== "object") return null;
+                const id = v.emp_id || v.empId || v.EMP_ID || v["EMP ID"] || v.teacher_id || v.id || k;
+                return { ...v, emp_id: id, id: id };
+            }).filter(Boolean);
+        }
+        return [];
+    };
     const fmtDate  = () => new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
     const fmtTime  = () => new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
 
@@ -544,7 +754,14 @@
         const teacher = teachers.find(t => teacherId(t) === tid);
         if (!teacher) return;
         const tname = teacherName(teacher);
-        if (!confirm(`Reset PIN to default '${DEFAULT_PIN}' for ${tname} (${tid})?\n\nThis will force the teacher to set a new PIN on next login.`)) return;
+        const confirmed = await showConfirmDialog({
+            title: "Reset Teacher PIN",
+            message: `Reset PIN to default '${DEFAULT_PIN}' for ${tname} (${tid})?\n\nThis will force the teacher to set a new PIN on next login.`,
+            confirmText: "Reset PIN",
+            cancelText: "Cancel",
+            isDestructive: false
+        });
+        if (!confirmed) return;
         try {
             const payload = {
                 pin:            DEFAULT_PIN,
@@ -554,10 +771,10 @@
             };
             await patchJSON(`${teacherPathUsed}/${tid}`, payload);
             Object.assign(teacher, payload);
-            alert(`PIN for ${tname} has been reset to default '${DEFAULT_PIN}'.`);
+            showToast(`PIN for ${tname} has been reset to default '${DEFAULT_PIN}'.`, "success");
             renderDirectory();
         } catch (e) {
-            alert("Reset failed: " + e.message);
+            showToast("Reset failed: " + e.message, "error");
         }
     };
 
@@ -602,9 +819,9 @@
         const mobile = document.getElementById("te-add-mob").value.trim();
         const btn    = document.getElementById("te-add-save-btn");
 
-        if (!emp_id || !name || !mobile) { alert("All fields are required."); return; }
+        if (!emp_id || !name || !mobile) { showToast("All fields are required.", "error"); return; }
         if (teachers.some(t => teacherId(t) === emp_id)) {
-            alert(`A teacher with EMP ID '${emp_id}' already exists.`); return;
+            showToast(`A teacher with EMP ID '${emp_id}' already exists.`, "error"); return;
         }
 
         const newTeacher = {
@@ -624,9 +841,9 @@
             teachers.sort((a, b) => teacherName(a).localeCompare(teacherName(b)));
             window.teCloseModal();
             renderDirectory();
-            alert(`Teacher '${name}' added successfully with default PIN ${DEFAULT_PIN}.`);
+            showToast(`Teacher '${name}' added successfully with default PIN ${DEFAULT_PIN}.`, "success");
         } catch (err) {
-            alert("Failed to add teacher: " + err.message);
+            showToast("Failed to add teacher: " + err.message, "error");
             btn.disabled = false;
             btn.innerHTML = `<i class="fa-solid fa-check"></i> Save Teacher`;
         }
@@ -634,25 +851,84 @@
 
     /* ---- Delete Teacher ---- */
     window.teDeleteTeacher = async function (tid) {
+        // 1. Identify the teacher being deleted
         const teacher = teachers.find(t => teacherId(t) === tid);
-        if (!teacher) return;
-        const tname = teacherName(teacher);
-        if (!confirm(`Permanently delete ${tname} (${tid}) from the directory?\n\nThis removes the teacher record. Student marks (cpscl_exam_marks) are NOT affected.`)) return;
+        const tname = teacher ? teacherName(teacher) : "";
+        const tmob  = teacher ? teacherMobile(teacher) : "";
+
+        const confirmed = await showConfirmDialog({
+            title: "Delete Teacher",
+            message: `Permanently delete ${tname || "Teacher"} (${tid}) from the directory?\n\nThis removes the teacher record from all cloud collections. Student marks (cpscl_exam_marks) are NOT affected.`,
+            confirmText: "Delete Teacher",
+            cancelText: "Cancel",
+            isDestructive: true
+        });
+        if (!confirmed) return;
+
         try {
-            await deleteJSON(`${teacherPathUsed}/${tid}`);
-            // Additive null-out of related assignments only
+            // 2. Search and purge across ALL teacher paths (Deep Scan & Purge)
+            const paths = ["cpscl_teachers", "teachers", "cpscl_teacher_directory"];
+            await Promise.all(paths.map(async (path) => {
+                const data = await getJSON(path);
+                if (data) {
+                    if (Array.isArray(data)) {
+                        const cleaned = data.filter(v => v && teacherId(v) !== tid && (!tmob || (v.mobile !== tmob && v.phone !== tmob)));
+                        await putJSON(path, cleaned);
+                    } else if (typeof data === "object") {
+                        const deleteKeys = new Set();
+                        Object.entries(data).forEach(([k, v]) => {
+                            if (
+                                k === tid ||
+                                (v && (teacherId(v) === tid || v.emp_id === tid || v.id === tid || v.teacher_id === tid || (tmob && (v.mobile === tmob || v.phone === tmob))))
+                            ) {
+                                deleteKeys.add(k);
+                            }
+                        });
+                        // Also always execute deleteJSON(`${path}/${tid}`) as a failsafe
+                        deleteKeys.add(tid);
+                        await Promise.all(Array.from(deleteKeys).map(k => deleteJSON(`${path}/${k}`)));
+                    }
+                } else {
+                    await deleteJSON(`${path}/${tid}`).catch(() => {});
+                }
+            }));
+
+            // 3. Clean up teaching_assignments
+            const freshAssignments = (await getJSON("teaching_assignments")) || assignments || {};
             const patch = {};
-            Object.entries(assignments).forEach(([k, a]) => { if (a && a.teacherId === tid) patch[k] = null; });
-            if (Object.keys(patch).length) {
+            Object.entries(freshAssignments).forEach(([k, a]) => {
+                if (a && (a.teacherId === tid || a.empId === tid || a.teacher_id === tid || a.id === tid)) {
+                    patch[k] = null;
+                }
+            });
+            if (assignments) {
+                Object.entries(assignments).forEach(([k, a]) => {
+                    if (a && (a.teacherId === tid || a.empId === tid || a.teacher_id === tid || a.id === tid)) {
+                        patch[k] = null;
+                    }
+                });
+            }
+            if (Object.keys(patch).length > 0) {
                 await patchJSON("teaching_assignments", patch);
                 Object.keys(patch).forEach(k => delete assignments[k]);
             }
+            if (assignments) {
+                Object.keys(assignments).forEach(k => {
+                    const a = assignments[k];
+                    if (a && (a.teacherId === tid || a.empId === tid || a.teacher_id === tid || a.id === tid)) {
+                        delete assignments[k];
+                    }
+                });
+            }
+
+            // 4. Update local state and UI
             teachers = teachers.filter(t => teacherId(t) !== tid);
             revealedPins.delete(tid);
             renderDirectory();
-            alert(`${tname} deleted successfully.`);
+            showToast(`${tname || 'Teacher'} permanently deleted from Cloud.`, "success");
         } catch (err) {
-            alert("Failed to delete teacher: " + err.message);
+            console.error("[CPSCL][DELETE_TEACHER] Error:", err);
+            showToast("Failed to delete teacher: " + err.message, "error");
         }
     };
 
@@ -782,9 +1058,9 @@
 
             window.teCloseModal();
             renderDirectory();
-            alert(`Primary subject tags saved for ${tname}.`);
+            showToast(`Primary subject tags saved for ${tname}.`, "success");
         } catch (e) {
-            alert("Failed to save subjects: " + e.message);
+            showToast("Failed to save subjects: " + e.message, "error");
             btn.disabled = false;
             btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> Save Primary Subjects`;
         }
@@ -1157,7 +1433,7 @@
     /* ---- A4 Landscape Vector Print ---- */
     window.tePrintAuditReport = function () {
         if (!filteredAuditRecords.length) {
-            alert("No audit records available to print. Run the audit aggregation first.");
+            showToast("No audit records available to print. Run the audit aggregation first.", "error");
             return;
         }
 
@@ -1381,7 +1657,7 @@
             renderReligionSetup();
         } catch (e) {
             student.religion = prevRel;
-            alert("Religion update failed: " + e.message);
+            showToast("Religion update failed: " + e.message, "error");
             renderReligionSetup();
         }
     };
