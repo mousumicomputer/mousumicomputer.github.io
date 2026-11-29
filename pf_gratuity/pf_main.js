@@ -15,9 +15,9 @@ const PFMain = (() => {
     // ── View registry ─────────────────────────────────────────
     //  Maps sub-menu key → { title, renderer }
     const VIEWS = {
-        'pf-upload'  : { title : 'Upload & Sync — PF Data',    renderer: () => PFExcelManager.renderUploadView()  },
-        'pf-ledger'  : { title : 'Employee PF Ledger',          renderer: () => PFLedgerView.renderLedgerView()   },
-        'pf-settings': { title : 'PF & Gratuity — Settings',    renderer: () => PFSettings.renderSettingsView()   },
+        'pf-upload'  : { title : 'Upload & Sync — PF Data',        renderer: () => PFExcelManager.renderUploadView()  },
+        'pf-ledger'  : { title : 'Employee PF & Gratuity Ledger',   renderer: () => PFLedgerView.renderLedgerView()   },
+        'pf-settings': { title : 'PF & Gratuity — Settings',        renderer: () => PFSettings.renderSettingsView()   },
     };
 
     let _activeView = null;
@@ -60,6 +60,12 @@ const PFMain = (() => {
             @keyframes pfFadeIn {
                 from { opacity: 0; transform: translateY(8px); }
                 to   { opacity: 1; transform: translateY(0);   }
+            }
+
+            @media (max-width: 960px) {
+                .pf-ledger-grid {
+                    grid-template-columns: 1fr !important;
+                }
             }
         `;
         document.head.appendChild(style);
