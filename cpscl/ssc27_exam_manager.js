@@ -525,50 +525,214 @@
         return null;
     }
 
-    async function fetchExamStudentTotalMarks(targetExamId) {
+    function resolveDynamicShortCode(subName) {
+        if (!subName) return '';
+        if (window.CPSCL_MASTER && typeof window.CPSCL_MASTER.getSubject === 'function') {
+            const item = window.CPSCL_MASTER.getSubject(subName);
+            if (item && item.code) return item.code;
+        }
+        const words = String(subName).trim().split(/\s+/);
+        if (words.length > 1) {
+            return words.map(w => w[0]).join('').toUpperCase().substring(0, 4);
+        }
+        return String(subName).substring(0, 4);
+    }
+
+    function getSubjectClassification(subName) {
+        const meta = (window.CPSCL_MASTER && typeof window.CPSCL_MASTER.getSubject === 'function')
+            ? window.CPSCL_MASTER.getSubject(subName)
+            : null;
+
+        const code = (meta && meta.code) ? meta.code : resolveDynamicShortCode(subName);
+        const subLower = String(subName || '').toLowerCase();
+        const typeLower = String(meta?.type || meta?.category || meta?.group || meta?.subjectType || '').toLowerCase();
+        const audience = String(meta?.audience || meta?.religion || '').toLowerCase();
+
+        // Check Religion slot (mutually exclusive: IME / HME / BME / CME)
+        const isReligion = typeLower === 'religion' ||
+            ['muslim', 'islam', 'hindu', 'hinduism', 'christian', 'buddhist'].includes(audience) ||
+            /\b(religion|islam|hindu|hinduism|buddhist|christian|moral\s*edu)\b/i.test(subLower) ||
+            /\b(ime|hme|bme|cme)\b/i.test(code);
+
+        // Check Elective / 4th Subject slot (mutually exclusive: Higher Math / Agriculture / Home Science)
+        const isElective = typeLower === 'elective' ||
+            typeLower === 'optional' ||
+            typeLower === '4th_subject' ||
+            meta?.isElective === true ||
+            meta?.isOptional === true ||
+            /\b(higher\s*math|agriculture|home\s*sc|optional|elective|4th\s*sub)\b/i.test(subLower) ||
+            /\b(hm|agri|ag|hs)\b/i.test(code);
+
+        let groupKey = 'common_' + subName;
+        if (isReligion) {
+            groupKey = 'group_religion';
+        } else if (isElective) {
+            groupKey = 'group_elective';
+        }
+
+        return { name: subName, code, groupKey };
+    }
+
+    function extractStudentRawScore(rec) {
+        if (rec === null || rec === undefined) return null;
+        if (typeof rec === 'number') return isNaN(rec) ? null : rec;
+        if (typeof rec === 'string' && rec.trim() !== '' && !isNaN(Number(rec))) return parseFloat(rec);
+        if (typeof rec === 'object') {
+            if (rec.rawMark !== null && rec.rawMark !== undefined && String(rec.rawMark).trim() !== '') {
+                const n = parseFloat(rec.rawMark);
+                if (!isNaN(n)) return n;
+            }
+            if (rec.total !== null && rec.total !== undefined && String(rec.total).trim() !== '') {
+                const n = parseFloat(rec.total);
+                if (!isNaN(n)) return n;
+            }
+            let partSum = 0;
+            let hasPart = false;
+            ['cq', 'mcq', 'practical'].forEach(field => {
+                if (rec[field] !== null && rec[field] !== undefined && String(rec[field]).trim() !== '') {
+                    const parsed = parseFloat(rec[field]);
+                    if (!isNaN(parsed)) {
+                        partSum += parsed;
+                        hasPart = true;
+                    }
+                }
+            });
+            if (hasPart) return partSum;
+            if (rec.mark !== null && rec.mark !== undefined && String(rec.mark).trim() !== '') {
+                const n = parseFloat(rec.mark);
+                if (!isNaN(n)) return n;
+            }
+            if (rec.marks !== null && rec.marks !== undefined && String(rec.marks).trim() !== '') {
+                const n = parseFloat(rec.marks);
+                if (!isNaN(n)) return n;
+            }
+        }
+        return null;
+    }
+
+    async function fetchExamStudentTotalMarks(targetExamId, examObj = null) {
         if (!targetExamId) return {};
         const scores = {};
         try {
-            const shallowRes = await fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks.json?shallow=true`);
-            if (shallowRes.ok) {
-                const allKeys = await shallowRes.json();
-                if (allKeys && typeof allKeys === 'object') {
-                    const prefix = targetExamId + '_';
-                    const matchingKeys = Object.keys(allKeys).filter(k => k.startsWith(prefix));
-
-                    const promises = matchingKeys.map(async key => {
-                        try {
-                            const res = await fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${encodeURIComponent(key)}.json`);
-                            if (res.ok) {
-                                const data = await res.json();
-                                if (data && typeof data === 'object') {
-                                    Object.keys(data).forEach(sId => {
-                                        const rec = data[sId];
-                                        if (!rec) return;
-                                        let mark = 0;
-                                        if (typeof rec === 'number') {
-                                            mark = rec;
-                                        } else if (typeof rec === 'object') {
-                                            if (rec.rawMark !== undefined && rec.rawMark !== null && rec.rawMark !== '') {
-                                                mark = parseFloat(rec.rawMark) || 0;
-                                            } else if (rec.cq !== undefined && rec.cq !== null && rec.cq !== '') {
-                                                mark = parseFloat(rec.cq) || 0;
-                                            } else {
-                                                mark = parseFloat(rec.mark || rec.marks || rec.total || 0) || 0;
-                                            }
-                                        }
-                                        scores[sId] = (scores[sId] || 0) + mark;
-                                    });
-                                }
+            let exam = examObj || s27ExamRegistry.find(x => x.id === targetExamId);
+            if (!exam) {
+                for (const node of ['cpscl_ssc27_exams', 'cpscl_exams']) {
+                    try {
+                        const exRes = await fetch(`${FIREBASE_BASE_URL}/${node}/${encodeURIComponent(targetExamId)}.json`);
+                        if (exRes.ok) {
+                            const raw = await exRes.json();
+                            if (raw && typeof raw === 'object') {
+                                exam = raw;
+                                break;
                             }
-                        } catch (e) {
-                            console.warn("Fetch subject marks error:", key, e);
+                        }
+                    } catch (e) {}
+                }
+            }
+
+            const subjects = (exam && exam.subjects && typeof exam.subjects === 'object') ? exam.subjects : {};
+            const subjectKeys = Object.keys(subjects);
+            if (subjectKeys.length === 0) return {};
+
+            // Group configured subjects into slots (merging mutually exclusive Religion & Elective slots)
+            const columnGroups = [];
+            const groupMap = new Map();
+            subjectKeys.forEach(sub => {
+                const info = getSubjectClassification(sub);
+                const parsedFull = Number(subjects[sub]);
+                const fullMark = (Number.isFinite(parsedFull) && parsedFull > 0) ? parsedFull : 20;
+
+                if (!groupMap.has(info.groupKey)) {
+                    const colDef = {
+                        key: info.groupKey,
+                        subjects: [sub],
+                        fullMark
+                    };
+                    groupMap.set(info.groupKey, colDef);
+                    columnGroups.push(colDef);
+                } else {
+                    const colDef = groupMap.get(info.groupKey);
+                    colDef.subjects.push(sub);
+                    colDef.fullMark = Math.max(colDef.fullMark, fullMark);
+                }
+            });
+
+            // Fetch marks strictly for the configured subjects of the source exam
+            const marksBySubject = {};
+            const allStudentIds = new Set();
+
+            await Promise.all(subjectKeys.map(async sub => {
+                const cleanSub = cleanFirebaseKey(sub);
+                const underKey = cleanSub.replace(/\s+/g, '_');
+
+                const fetchSubjectNode = async (keySuffix) => {
+                    try {
+                        const res = await fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${encodeURIComponent(targetExamId + '_' + keySuffix)}.json`);
+                        if (res.ok) {
+                            const data = await res.json();
+                            return (data && typeof data === 'object') ? data : null;
+                        }
+                    } catch (e) {
+                        console.warn("Fetch subject marks error:", targetExamId + '_' + keySuffix, e);
+                    }
+                    return null;
+                };
+
+                const [cleanData, underData] = await Promise.all([
+                    fetchSubjectNode(cleanSub),
+                    underKey !== cleanSub ? fetchSubjectNode(underKey) : Promise.resolve(null)
+                ]);
+
+                const merged = {};
+                if (underData) {
+                    Object.keys(underData).forEach(sid => {
+                        const cleanSid = String(sid).trim();
+                        if (cleanSid) merged[cleanSid] = underData[sid];
+                    });
+                }
+                if (cleanData) {
+                    Object.keys(cleanData).forEach(sid => {
+                        const cleanSid = String(sid).trim();
+                        if (cleanSid) merged[cleanSid] = cleanData[sid];
+                    });
+                }
+
+                marksBySubject[sub] = merged;
+                Object.keys(merged).forEach(sid => allStudentIds.add(sid));
+            }));
+
+            // Compute official total per student matching live_tabulation_manager.js
+            allStudentIds.forEach(sId => {
+                let studentTotal = 0;
+                let hasAnyMark = false;
+
+                columnGroups.forEach(colDef => {
+                    let colScore = null;
+
+                    colDef.subjects.forEach(sub => {
+                        const parsedFull = Number(subjects[sub]);
+                        const fullMark = (Number.isFinite(parsedFull) && parsedFull > 0) ? parsedFull : colDef.fullMark;
+                        const rec = (marksBySubject[sub] && marksBySubject[sub][sId] !== undefined) ? marksBySubject[sub][sId] : null;
+                        const rawVal = extractStudentRawScore(rec);
+
+                        if (rawVal !== null && !isNaN(rawVal)) {
+                            const capped = Math.min(Math.max(0, rawVal), fullMark);
+                            if (colScore === null || capped > colScore) {
+                                colScore = capped;
+                            }
                         }
                     });
 
-                    await Promise.all(promises);
+                    if (colScore !== null) {
+                        studentTotal += colScore;
+                        hasAnyMark = true;
+                    }
+                });
+
+                if (hasAnyMark) {
+                    scores[sId] = Math.round(studentTotal * 100) / 100;
                 }
-            }
+            });
         } catch (err) {
             console.error("Marks fetch error:", err);
         }
@@ -600,6 +764,7 @@
             const sel = document.getElementById('s27TargetExamSelect');
             if (sel && (!sel.value || sel.value === '')) {
                 sel.value = s27ExamRegistry[0].id;
+                autoSelectSourceExamForTarget(sel.value);
             }
             window.loadSSC27StudentAllocation();
         }
@@ -1263,8 +1428,15 @@
                                     <i class="fa-solid fa-circle-check"></i> Groups Locked • Bench seating arranged by rawMark within each group
                                 </div>
                             </div>
-                            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                                <select id="s27TargetExamSelect" class="s27-control" style="width: 310px; height: 38px; font-size: 0.85rem;" onchange="window.loadSSC27StudentAllocation()"></select>
+                            <div style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;">
+                                <div style="display: flex; flex-direction: column; gap: 3px;">
+                                    <label for="s27TargetExamSelect" style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; padding-left: 8px;">Target Exam:</label>
+                                    <select id="s27TargetExamSelect" class="s27-control" style="width: 280px; height: 38px; font-size: 0.85rem;" onchange="window.onSSC27TargetExamChange()"></select>
+                                </div>
+                                <div style="display: flex; flex-direction: column; gap: 3px;">
+                                    <label for="s27SourceExamSelect" style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.4px; padding-left: 8px;">Seating Based on Result of:</label>
+                                    <select id="s27SourceExamSelect" class="s27-control" style="width: 280px; height: 38px; font-size: 0.85rem;" onchange="window.onSSC27SourceExamChange()"></select>
+                                </div>
                             </div>
                         </div>
                         <div style="display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 50px; padding: 10px 20px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
@@ -2534,18 +2706,74 @@
     // =========================================================================
     // TAB 2 — SEATING DROPDOWN
     // =========================================================================
-    function populateSSC27ExamDropdown() {
-        const select = document.getElementById('s27TargetExamSelect');
-        if (!select) return;
-        select.innerHTML = '';
-        if (s27ExamRegistry.length === 0) {
-            select.innerHTML = '<option value="">No SSC-27 Exam Available</option>';
+    function autoSelectSourceExamForTarget(targetExamId) {
+        const sourceSel = document.getElementById('s27SourceExamSelect');
+        if (!sourceSel) return;
+        const targetExam = s27ExamRegistry.find(x => x.id === targetExamId);
+        if (!targetExam) {
+            sourceSel.value = '';
             return;
         }
+        const prevExam = getImmediatelyPreviousExam(targetExam, s27ExamRegistry);
+        sourceSel.value = prevExam ? prevExam.id : '';
+    }
+
+    function populateSSC27ExamDropdown() {
+        const select = document.getElementById('s27TargetExamSelect');
+        const sourceSel = document.getElementById('s27SourceExamSelect');
+        if (!select) return;
+
+        const prevTargetVal = select.value;
+        const hadSourceOptions = sourceSel && sourceSel.options.length > 0;
+        const prevSourceVal = sourceSel ? sourceSel.value : '';
+
+        select.innerHTML = '';
+        if (sourceSel) sourceSel.innerHTML = '';
+
+        if (s27ExamRegistry.length === 0) {
+            select.innerHTML = '<option value="">No SSC-27 Exam Available</option>';
+            if (sourceSel) sourceSel.innerHTML = '<option value="">No Reference Exam Available</option>';
+            return;
+        }
+
+        if (sourceSel) {
+            sourceSel.innerHTML = '<option value="">-- Baseline Merit List (No Reference Exam) --</option>';
+        }
+
         s27ExamRegistry.forEach(ex => {
             select.innerHTML += `<option value="${ex.id}">${ex.name} (${ex.date})</option>`;
+            if (sourceSel) {
+                sourceSel.innerHTML += `<option value="${ex.id}">${ex.name} (${ex.date})</option>`;
+            }
         });
+
+        if (prevTargetVal && s27ExamRegistry.some(x => x.id === prevTargetVal)) {
+            select.value = prevTargetVal;
+        } else {
+            select.value = s27ExamRegistry[0].id;
+        }
+
+        if (sourceSel) {
+            const sourceStillValid = prevSourceVal === '' || s27ExamRegistry.some(x => x.id === prevSourceVal);
+            if (hadSourceOptions && prevTargetVal === select.value && sourceStillValid) {
+                sourceSel.value = prevSourceVal;
+            } else {
+                autoSelectSourceExamForTarget(select.value);
+            }
+        }
     }
+
+    window.onSSC27TargetExamChange = function () {
+        const select = document.getElementById('s27TargetExamSelect');
+        if (select) {
+            autoSelectSourceExamForTarget(select.value);
+        }
+        window.loadSSC27StudentAllocation();
+    };
+
+    window.onSSC27SourceExamChange = function () {
+        window.loadSSC27StudentAllocation();
+    };
 
     // =========================================================================
     // TAB 3 — PRINT STATION
@@ -2814,10 +3042,20 @@
         let manualTransfers = {};
 
         if (!isWeeklyPromotionMode && !dailyTest01) {
-            previousExamUsed = getImmediatelyPreviousExam(exam, s27ExamRegistry);
-            if (previousExamUsed) {
+            const sourceSel = document.getElementById('s27SourceExamSelect');
+            const immediatelyPrevExam = getImmediatelyPreviousExam(exam, s27ExamRegistry);
+
+            if (sourceSel) {
+                const sourceId = sourceSel.value;
+                previousExamUsed = sourceId ? (s27ExamRegistry.find(x => x.id === sourceId) || null) : null;
+            } else {
+                previousExamUsed = immediatelyPrevExam;
+            }
+
+            const groupOriginExam = immediatelyPrevExam || previousExamUsed;
+            if (groupOriginExam) {
                 try {
-                    const pegRes = await fetch(`${FIREBASE_BASE_URL}/cpscl_exam_group_overrides/${previousExamUsed.id}.json`);
+                    const pegRes = await fetch(`${FIREBASE_BASE_URL}/cpscl_exam_group_overrides/${groupOriginExam.id}.json`);
                     if (pegRes.ok) {
                         const peg = await pegRes.json();
                         if (peg && typeof peg === 'object') previousExamGroups = peg;
@@ -2825,8 +3063,21 @@
                 } catch (e) {
                     console.warn("Previous exam groups fetch error:", e);
                 }
+            }
+            if ((!previousExamGroups || Object.keys(previousExamGroups).length === 0) && previousExamUsed && (!groupOriginExam || previousExamUsed.id !== groupOriginExam.id)) {
+                try {
+                    const segRes = await fetch(`${FIREBASE_BASE_URL}/cpscl_exam_group_overrides/${previousExamUsed.id}.json`);
+                    if (segRes.ok) {
+                        const seg = await segRes.json();
+                        if (seg && typeof seg === 'object') previousExamGroups = seg;
+                    }
+                } catch (e) {
+                    console.warn("Source exam groups fetch error:", e);
+                }
+            }
 
-                studentScores = await fetchExamStudentTotalMarks(previousExamUsed.id);
+            if (previousExamUsed) {
+                studentScores = await fetchExamStudentTotalMarks(previousExamUsed.id, previousExamUsed);
 
                 try {
                     const pmoRes = await fetch(`${FIREBASE_BASE_URL}/cpscl_exam_group_overrides/${previousExamUsed.id}_merit_order.json`);
