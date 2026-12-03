@@ -62,8 +62,8 @@
         hme: "HME",
         bme: "BME",
         cme: "CME",
-        religion: "REL",
-        reli: "REL",
+        religion: "IME",
+        reli: "IME",
         bgs: "BGS",
         phy: "PHY",
         physics: "PHY",
@@ -424,6 +424,12 @@
         return true;
     }
 
+    function isLegacyReligionSubject(subjectName) {
+        const k = canonicalSubjectKey(subjectName);
+        const n = norm(subjectName);
+        return k === "religion" || k === "reli" || n === "rel" || n === "religion" || n === "reli" || n === "religionandmoraleducation";
+    }
+
     function subjectMatchesAlias(a, b) {
         const ka = canonicalSubjectKey(a);
         const kb = canonicalSubjectKey(b);
@@ -431,6 +437,35 @@
         const na = norm(a);
         const nb = norm(b);
         return Boolean(na && nb && (na === nb || na.replace("and", "") === nb.replace("and", "")));
+    }
+
+    function formatTeacherHeaderHtml(rawName) {
+        const name = String(rawName || "").trim();
+        if (!name) return "";
+        if (norm(name) === norm("Abu Selim Md. Al Mamun Ar Rashid")) {
+            return `${esc("Abu Selim")}<br>${esc("Md. Al Mamun Ar Rashid")}`;
+        }
+        if (name.length > 22) {
+            const words = name.split(/\s+/).filter(Boolean);
+            if (words.length >= 2) {
+                const mid = Math.ceil(name.length / 2);
+                let line1 = "";
+                let splitIdx = 1;
+                let bestDiff = Infinity;
+                for (let i = 0; i < words.length - 1; i++) {
+                    line1 = line1 ? `${line1} ${words[i]}` : words[i];
+                    const diff = Math.abs(line1.length - mid);
+                    if (diff <= bestDiff) {
+                        bestDiff = diff;
+                        splitIdx = i + 1;
+                    }
+                }
+                const firstLine = words.slice(0, splitIdx).join(" ");
+                const secondLine = words.slice(splitIdx).join(" ");
+                return `${esc(firstLine)}<br>${esc(secondLine)}`;
+            }
+        }
+        return esc(name);
     }
 
     /* -----------------------------------------------------------------------
@@ -524,7 +559,7 @@
 
         /* Vertical Teacher Header + 3-Letter Subject Sub-Header */
         .tdm-table th.tdm-teacher-th {
-            padding: 8px 3px 6px;
+            padding: 8px 3px 4px;
             vertical-align: bottom;
             background: #f1f5f9;
             border-right: 2px solid #cbd5e1 !important;
@@ -533,23 +568,23 @@
         }
         .tdm-vtext-wrap {
             display: flex;
-            align-items: center;
+            align-items: flex-end;
             justify-content: center;
             min-height: 120px;
-            max-height: 155px;
+            height: auto;
+            padding-bottom: 4px;
             margin: 0 auto;
         }
         .tdm-vtext {
             writing-mode: vertical-rl;
             transform: rotate(180deg);
-            white-space: nowrap;
+            white-space: normal;
             font-size: .72rem;
             font-weight: 800;
-            line-height: 1.15;
+            line-height: 1.1;
+            padding-bottom: 4px;
             color: #0f172a;
-            max-height: 148px;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            text-align: left;
             display: inline-block;
         }
         .tdm-table th.tdm-sub-th {
@@ -883,7 +918,6 @@
         if (!raw) return false;
         const lower = raw.toLowerCase();
         return /\b(humanities|humanity|arts|hum)\b/i.test(lower)
-            || /(মানবিক|কলা)/.test(raw)
             || norm(raw).includes("humanities");
     }
 
@@ -892,7 +926,6 @@
         if (!raw) return false;
         const lower = raw.toLowerCase();
         return /\b(business\s*studies|business|commerce|b\.?\s*studies|bus|com)\b/i.test(lower)
-            || /(ব্যবসায়|ব্যবসায়|বাণিজ্য)/.test(raw)
             || norm(raw).includes("business");
     }
 
@@ -910,6 +943,56 @@
             || /^d\s*\(/i.test(lower)
             || n === "groupd"
             || n.startsWith("groupd");
+    }
+
+    function findTeacherByCanonicalName(targetName) {
+        const targetNorm = norm(targetName);
+        const hit = TDM_CACHE.allTeachers.find(t => norm(t.name) === targetNorm)
+            || TDM_CACHE.allTeachers.find(t => norm(t.name).includes(targetNorm));
+        if (hit) return { key: hit.id, id: hit.id, name: hit.name };
+        return resolveCanonicalTeacher("", targetName);
+    }
+
+    /**
+     * Maps any legacy REL / Religion duty to IME or HME under the authoritative teacher.
+     */
+    function resolveLegacyReligionDuty(subjectName, groupName, tId, tName) {
+        const grp = String(groupName || "").trim();
+        const grpLower = grp.toLowerCase();
+        const grpNorm = norm(grp);
+        const resolvedInputTeacher = (tId || tName) ? resolveCanonicalTeacher(tId, tName) : null;
+        const tNorm = norm(resolvedInputTeacher ? resolvedInputTeacher.name : tName);
+
+        // c. Hindu candidates or Anil Chandra Barman -> HME under Anil Chandra Barman
+        if (tNorm.includes("anil") || /hindu|hme/i.test(grpLower)) {
+            return {
+                subject: "Hindu Religion & Moral Education",
+                tInfo: findTeacherByCanonicalName("Anil Chandra Barman")
+            };
+        }
+
+        // b. Humanities / Business Studies (Group D) or Al Motashim Billha -> IME under Al Motashim Billha
+        if (tNorm.includes("motashim") || isGroupDBranch(grp)) {
+            return {
+                subject: "Islam & Moral Education",
+                tInfo: findTeacherByCanonicalName("Al Motashim Billha")
+            };
+        }
+
+        // a. Science groups (Group A, B, C) or Md. Nazmul Huda -> IME under Md. Nazmul Huda
+        if (tNorm.includes("nazmul") || /\bgroup\s*[abc]\b|science/i.test(grpLower) || /group[abc]/.test(grpNorm)) {
+            return {
+                subject: "Islam & Moral Education",
+                tInfo: findTeacherByCanonicalName("Md. Nazmul Huda")
+            };
+        }
+
+        return {
+            subject: "Islam & Moral Education",
+            tInfo: (resolvedInputTeacher && resolvedInputTeacher.key !== "NAME_UNASSIGNED")
+                ? resolvedInputTeacher
+                : findTeacherByCanonicalName("Md. Nazmul Huda")
+        };
     }
 
     /**
@@ -979,6 +1062,20 @@
             pushTeacher(rec.teacherId || rec.empId || rec.teacher_id || rec.emp_id || rec.id, rec.teacherName || rec.name || rec.teacher_name);
         });
 
+        // Track-aware authoritative teacher fallback for IME / HME before cross-group fallback
+        if (matched.length === 0) {
+            const subKey = canonicalSubjectKey(subjectName);
+            if (subKey === "hme") {
+                const anil = findTeacherByCanonicalName("Anil Chandra Barman");
+                if (anil) matched.push(anil);
+            } else if (subKey === "ime") {
+                const mapped = resolveLegacyReligionDuty("Religion", groupName, "", "");
+                if (mapped && mapped.tInfo && mapped.tInfo.key !== "NAME_UNASSIGNED") {
+                    matched.push(mapped.tInfo);
+                }
+            }
+        }
+
         // Tier 2: teaching_assignments matching subject (any group)
         if (matched.length === 0) {
             Object.values(TDM_CACHE.assignments).forEach(rec => {
@@ -1009,7 +1106,8 @@
     async function getSubjectMarks(examId, subjectName) {
         const cleanSub = cleanSubjectRaw(subjectName);
         const underKey = cleanSub.replace(/\s+/g, "_");
-        const cacheKey = `${examId}__${canonicalSubjectKey(subjectName) || cleanSub}`;
+        const subCanon = canonicalSubjectKey(subjectName);
+        const cacheKey = `${examId}__${subCanon || cleanSub}`;
         if (TDM_CACHE.marksByNodeKey.has(cacheKey)) {
             return TDM_CACHE.marksByNodeKey.get(cacheKey);
         }
@@ -1033,6 +1131,17 @@
                     candidateKeys.push(k);
                 }
             });
+
+            // Include legacy Religion/REL/Reli marks nodes after explicit IME/HME nodes
+            if (subCanon === "ime" || subCanon === "hme") {
+                shallow.forEach(k => {
+                    if (!k.startsWith(prefix) || candidateKeys.includes(k)) return;
+                    const suffix = k.slice(prefix.length);
+                    if (isLegacyReligionSubject(suffix)) {
+                        candidateKeys.push(k);
+                    }
+                });
+            }
         } else {
             candidateKeys.push(exactClean);
             if (underKey !== cleanSub) candidateKeys.push(exactUnder);
@@ -1091,14 +1200,13 @@
             const isCombinedD = (isHum && isBus) || (!isHum && !isBus && isGroupDBranch(gTrim));
             const studentSec = s => String(s.section_batch || s.section || s.group || s.department || "").toLowerCase();
 
-            if (gLower.includes("science") || gTrim.includes("বিজ্ঞান")) {
+            if (gLower.includes("science")) {
                 candidates = classStudents.filter(s => {
                     const sec = studentSec(s);
-                    return sec.includes("sci") || sec.includes("বিজ্ঞান")
-                        || (!sec.includes("hum") && !sec.includes("arts") && !sec.includes("bus") && !sec.includes("com")
-                            && !sec.includes("মানবিক") && !sec.includes("ব্যবসায়") && !sec.includes("ব্যবসায়"));
+                    return sec.includes("sci")
+                        || (!sec.includes("hum") && !sec.includes("arts") && !sec.includes("bus") && !sec.includes("com"));
                 });
-                const sciGroups = (examGroups || []).filter(g => /science|বিজ্ঞান/i.test(String(g.name || g)));
+                const sciGroups = (examGroups || []).filter(g => /science/i.test(String(g.name || g)));
                 trackGroupCount = Math.max(1, sciGroups.length || 3);
             } else if (isCombinedD) {
                 candidates = classStudents.filter(s => {
@@ -1109,14 +1217,14 @@
             } else if (isHum) {
                 candidates = classStudents.filter(s => {
                     const sec = studentSec(s);
-                    return sec.includes("hum") || sec.includes("arts") || sec.includes("মানবিক") || sec.includes("কলা");
+                    return sec.includes("hum") || sec.includes("arts");
                 });
                 const humGroups = (examGroups || []).filter(g => isGroupDHumanitiesBranch(String(g.name || g)));
                 trackGroupCount = Math.max(1, humGroups.length || 1);
             } else if (isBus) {
                 candidates = classStudents.filter(s => {
                     const sec = studentSec(s);
-                    return sec.includes("bus") || sec.includes("com") || sec.includes("ব্যবসায়") || sec.includes("ব্যবসায়") || sec.includes("বাণিজ্য");
+                    return sec.includes("bus") || sec.includes("com");
                 });
                 const busGroups = (examGroups || []).filter(g => isGroupDBusinessBranch(String(g.name || g)));
                 trackGroupCount = Math.max(1, busGroups.length || 1);
@@ -1185,30 +1293,49 @@
         const teacherGroupMap = new Map(); // teacherKey -> { key, id, name, columnsMap: Map }
         const rows = [];
 
-        function ensureColumn(tInfo, rawSubjectName) {
-            const subCanonKey = canonicalSubjectKey(rawSubjectName) || norm(rawSubjectName) || "sub";
-            const subDisplayName = canonicalSubjectName(rawSubjectName) || rawSubjectName;
+        function getColumnMeta(tInfo, rawSubjectName) {
+            let effectiveSubject = rawSubjectName;
+            let effectiveTeacher = tInfo;
+            if (isLegacyReligionSubject(effectiveSubject)) {
+                const mapped = resolveLegacyReligionDuty(effectiveSubject, "All Groups", tInfo.id, tInfo.name);
+                effectiveSubject = mapped.subject;
+                effectiveTeacher = mapped.tInfo;
+            }
+            const subCanonKey = canonicalSubjectKey(effectiveSubject) || norm(effectiveSubject) || "sub";
+            const subDisplayName = canonicalSubjectName(effectiveSubject) || effectiveSubject;
             const subCode = getSubjectCode3(subDisplayName);
-            const colKey = `${tInfo.key}__${subCanonKey}`;
+            const colKey = `${effectiveTeacher.key}__${subCanonKey}`;
+            return {
+                colKey,
+                tInfo: effectiveTeacher,
+                subCanonKey,
+                subDisplayName,
+                subCode
+            };
+        }
 
-            if (!teacherGroupMap.has(tInfo.key)) {
-                teacherGroupMap.set(tInfo.key, {
-                    key: tInfo.key,
-                    id: tInfo.id,
-                    name: tInfo.name,
+        function ensureColumn(tInfo, rawSubjectName) {
+            const meta = getColumnMeta(tInfo, rawSubjectName);
+            const { colKey, tInfo: effTInfo, subCanonKey, subDisplayName, subCode } = meta;
+
+            if (!teacherGroupMap.has(effTInfo.key)) {
+                teacherGroupMap.set(effTInfo.key, {
+                    key: effTInfo.key,
+                    id: effTInfo.id,
+                    name: effTInfo.name,
                     columnsMap: new Map()
                 });
             }
-            const tg = teacherGroupMap.get(tInfo.key);
+            const tg = teacherGroupMap.get(effTInfo.key);
             if (!tg.columnsMap.has(colKey)) {
                 const masterMatch = TDM_CACHE.subjectsMaster.find(m =>
                     m.key === subCanonKey || norm(m.name) === norm(subDisplayName)
                 );
                 tg.columnsMap.set(colKey, {
                     colKey,
-                    teacherKey: tInfo.key,
-                    teacherId: tInfo.id,
-                    teacherName: tInfo.name,
+                    teacherKey: effTInfo.key,
+                    teacherId: effTInfo.id,
+                    teacherName: effTInfo.name,
                     subjectKey: subCanonKey,
                     subjectName: subDisplayName,
                     subjectCode: subCode,
@@ -1230,10 +1357,19 @@
             const coveredSubGroupKeys = new Set();
 
             const addDuty = (subject, group, tId, tName) => {
-                const subTrim = String(subject || "").trim();
+                let subTrim = String(subject || "").trim();
                 const grpTrim = String(group || "All Groups").trim();
                 if (!subTrim) return;
-                const tInfo = resolveCanonicalTeacher(tId, tName);
+
+                let tInfo;
+                if (isLegacyReligionSubject(subTrim)) {
+                    const mapped = resolveLegacyReligionDuty(subTrim, grpTrim, tId, tName);
+                    subTrim = mapped.subject;
+                    tInfo = mapped.tInfo;
+                } else {
+                    tInfo = resolveCanonicalTeacher(tId, tName);
+                }
+
                 const grpSig = norm(grpTrim) || grpTrim.toLowerCase();
                 const sig = `${canonicalSubjectKey(subTrim)}__${grpSig}__${tInfo.key}`;
                 if (seenDutySig.has(sig)) return;
@@ -1308,7 +1444,9 @@
                 rawSubjectCandidates.forEach(rawSub => {
                     fallbackGroups.forEach(grp => {
                         let expandedSubs = [rawSub];
-                        if (window.CPSCL_MASTER && typeof window.CPSCL_MASTER.isLegacyCombined === "function" && window.CPSCL_MASTER.isLegacyCombined(rawSub)) {
+                        if (isLegacyReligionSubject(rawSub)) {
+                            expandedSubs = ["Islam & Moral Education", "Hindu Religion & Moral Education"];
+                        } else if (window.CPSCL_MASTER && typeof window.CPSCL_MASTER.isLegacyCombined === "function" && window.CPSCL_MASTER.isLegacyCombined(rawSub)) {
                             const resolvedKeys = window.CPSCL_MASTER.resolveLegacy(rawSub, grp);
                             if (resolvedKeys && resolvedKeys.length > 0) {
                                 expandedSubs = resolvedKeys.map(k => canonicalSubjectName(k) || k);
@@ -1324,10 +1462,38 @@
                 });
             } else if (duties.length > 0) {
                 // Ensure any subject that has marks in cpscl_exam_marks for this exam is not orphaned
-                TDM_CACHE.shallowMarksKeys.forEach(mk => {
-                    if (!mk.startsWith(prefix)) return;
+                for (const mk of TDM_CACHE.shallowMarksKeys) {
+                    if (!mk.startsWith(prefix)) continue;
                     const suffix = mk.slice(prefix.length).replace(/_/g, " ").trim();
-                    if (!suffix) return;
+                    if (!suffix) continue;
+
+                    if (isLegacyReligionSubject(suffix)) {
+                        const hasIme = duties.some(d => canonicalSubjectKey(d.subject) === "ime");
+                        const hasHme = duties.some(d => canonicalSubjectKey(d.subject) === "hme");
+                        if (!hasIme) {
+                            fallbackGroups.forEach(grp => {
+                                const teachersForSlot = resolveTeachersForFallbackDuty("Islam & Moral Education", grp);
+                                teachersForSlot.forEach(tInfo => addDuty("Islam & Moral Education", grp, tInfo.id, tInfo.name));
+                            });
+                        }
+                        if (!hasHme) {
+                            const hmeMarks = await getSubjectMarks(examId, "Hindu Religion & Moral Education");
+                            const hinduIds = classStudents
+                                .filter(s => {
+                                    const r = norm(s.religion);
+                                    return r === "hinduism" || r === "hindu";
+                                })
+                                .map(studentIdOf)
+                                .filter(Boolean);
+                            const hasHinduMarks = hinduIds.some(sId => isMarkSubmitted(hmeMarks[sId]));
+                            if (hasHinduMarks) {
+                                const anil = findTeacherByCanonicalName("Anil Chandra Barman");
+                                addDuty("Hindu Religion & Moral Education", "All Groups", anil.id, anil.name);
+                            }
+                        }
+                        continue;
+                    }
+
                     const alreadyCovered = duties.some(d => subjectMatchesAlias(d.subject, suffix));
                     if (!alreadyCovered) {
                         fallbackGroups.forEach(grp => {
@@ -1336,7 +1502,7 @@
                             teachersForSlot.forEach(tInfo => addDuty(suffix, grp, tInfo.id, tInfo.name));
                         });
                     }
-                });
+                }
             }
 
             // Build row object (do NOT silently drop exams that have subjects or marks)
@@ -1359,7 +1525,7 @@
             // Science Groups A, B, C count 1 each; Group D (Humanities + Business Studies)
             // is a single combined section and is capped/deduplicated at 1 duty per exam.
             const evaluatedSlots = await Promise.all(duties.map(async duty => {
-                const col = ensureColumn(duty.tInfo, duty.subject);
+                const colMeta = getColumnMeta(duty.tInfo, duty.subject);
                 const marksObj = await getSubjectMarks(examId, duty.subject);
 
                 const { ids: groupStudentIds, usedOverrides, expectedSize } = buildGroupCandidates(
@@ -1389,6 +1555,8 @@
                     } else if (usedOverrides || groupStudentIds.length === 0) {
                         const denom = Math.max(1, groupStudentIds.length || marksSubmitted);
                         isEvaluated = (marksSubmitted / denom) > 0.50 || (groupStudentIds.length > 0 && groupStudentIds.length <= 4);
+                    } else if (groupStudentIds.length > 0 && groupStudentIds.length <= 4) {
+                        isEvaluated = (marksSubmitted / groupStudentIds.length) > 0.50 || marksSubmitted >= 1;
                     } else {
                         // Legacy exam without per-group overrides: compare against expected group size
                         const threshold = Math.max(3, Math.ceil(expectedSize * 0.40));
@@ -1396,22 +1564,22 @@
                     }
                 }
 
-                return { col, duty, marksSubmitted, isEvaluated };
+                return { colMeta, duty, marksSubmitted, isEvaluated };
             }));
 
             const countedSectionsByColKey = new Map(); // colKey -> Set<sectionKey>
-            evaluatedSlots.forEach(({ col, duty, marksSubmitted, isEvaluated }) => {
+            evaluatedSlots.forEach(({ colMeta, duty, marksSubmitted, isEvaluated }) => {
                 if (!isEvaluated) return;
 
-                if (!rowObj.cellsByColKey.has(col.colKey)) {
-                    rowObj.cellsByColKey.set(col.colKey, { dutyCount: 0, marksSum: 0, details: [] });
+                if (!rowObj.cellsByColKey.has(colMeta.colKey)) {
+                    rowObj.cellsByColKey.set(colMeta.colKey, { dutyCount: 0, marksSum: 0, details: [] });
                 }
-                if (!countedSectionsByColKey.has(col.colKey)) {
-                    countedSectionsByColKey.set(col.colKey, new Set());
+                if (!countedSectionsByColKey.has(colMeta.colKey)) {
+                    countedSectionsByColKey.set(colMeta.colKey, new Set());
                 }
 
-                const cell = rowObj.cellsByColKey.get(col.colKey);
-                const countedSections = countedSectionsByColKey.get(col.colKey);
+                const cell = rowObj.cellsByColKey.get(colMeta.colKey);
+                const countedSections = countedSectionsByColKey.get(colMeta.colKey);
                 const sectionKey = getDutySectionKey(duty.group);
 
                 if (!countedSections.has(sectionKey)) {
@@ -1428,6 +1596,7 @@
             });
 
             // Apply any admin manual duty overrides stored in cpscl_duty_matrix_overrides/{examId}
+            const overrideColumnsToEnsure = [];
             const manualExamOv = TDM_CACHE.dutyOverridesByExamId.get(examId)
                 || TDM_CACHE.dutyOverridesByExamId.get(cleanKey(examId));
             if (manualExamOv && typeof manualExamOv === "object") {
@@ -1435,34 +1604,68 @@
                     if (!ov || typeof ov !== "object" || ov.dutyCount === undefined || ov.dutyCount === null) return;
                     const countVal = Math.max(0, parseInt(ov.dutyCount, 10) || 0);
                     let targetColKey = ov.colKey || "";
+                    const ovSubRaw = ov.subjectName || ov.subjectKey || "";
+                    const isLegacyRelOv = isLegacyReligionSubject(ovSubRaw);
 
-                    // Ensure column exists if manual override assigns >0 duty
-                    if (targetColKey && ov.teacherName && ov.subjectName && countVal > 0) {
+                    if (isLegacyRelOv) {
+                        const mapped = resolveLegacyReligionDuty(ovSubRaw, ov.group || "All Groups", ov.teacherId, ov.teacherName);
+                        const meta = getColumnMeta(mapped.tInfo, mapped.subject);
+                        targetColKey = meta.colKey;
+                        if (countVal > 0) {
+                            overrideColumnsToEnsure.push({ tInfo: meta.tInfo, subjectName: meta.subDisplayName });
+                        }
+                    } else if (targetColKey && ov.teacherName && ov.subjectName && countVal > 0) {
                         const tInfo = resolveCanonicalTeacher(ov.teacherId, ov.teacherName);
-                        const ensured = ensureColumn(tInfo, ov.subjectName);
-                        targetColKey = ensured.colKey;
+                        const meta = getColumnMeta(tInfo, ov.subjectName);
+                        targetColKey = meta.colKey;
+                        overrideColumnsToEnsure.push({ tInfo: meta.tInfo, subjectName: meta.subDisplayName });
                     } else if (!targetColKey) {
-                        for (const tg of teacherGroupMap.values()) {
-                            for (const col of tg.columnsMap.values()) {
-                                if (cleanKey(col.colKey) === safeColKey) {
-                                    targetColKey = col.colKey;
-                                    break;
+                        const hitSlot = evaluatedSlots.find(s => cleanKey(s.colMeta.colKey) === safeColKey);
+                        if (hitSlot) targetColKey = hitSlot.colMeta.colKey;
+                        if (!targetColKey) {
+                            for (const tg of teacherGroupMap.values()) {
+                                for (const col of tg.columnsMap.values()) {
+                                    if (cleanKey(col.colKey) === safeColKey) {
+                                        targetColKey = col.colKey;
+                                        break;
+                                    }
                                 }
+                                if (targetColKey) break;
                             }
-                            if (targetColKey) break;
                         }
                     }
 
                     if (!targetColKey) return;
                     const existing = rowObj.cellsByColKey.get(targetColKey) || { dutyCount: 0, marksSum: 0, details: [] };
-                    existing.dutyCount = countVal;
+                    if (isLegacyRelOv) {
+                        if (countVal === 0 && existing.dutyCount > 0) return;
+                        existing.dutyCount = existing.isManualOverride
+                            ? existing.dutyCount + countVal
+                            : Math.max(existing.dutyCount, countVal);
+                    } else {
+                        existing.dutyCount = countVal;
+                    }
                     existing.isManualOverride = true;
-                    const note = `Manual Override: ${countVal} duty(ies)`;
+                    const note = `Manual Override: ${existing.dutyCount} duty(ies)`;
                     existing.details = existing.details.filter(d => !d.startsWith("Manual Override:"));
                     existing.details.push(note);
                     rowObj.cellsByColKey.set(targetColKey, existing);
                 });
             }
+
+            // Omit empty dummy exams with zero total duties
+            let totalDailyDuties = 0;
+            rowObj.cellsByColKey.forEach(cell => {
+                totalDailyDuties += (cell && cell.dutyCount ? cell.dutyCount : 0);
+            });
+            rowObj.totalDailyDuties = totalDailyDuties;
+            if (totalDailyDuties === 0) {
+                continue;
+            }
+
+            // Register columns only for conducted exams with >0 total duties
+            duties.forEach(duty => ensureColumn(duty.tInfo, duty.subject));
+            overrideColumnsToEnsure.forEach(ovCol => ensureColumn(ovCol.tInfo, ovCol.subjectName));
 
             rows.push(rowObj);
         }
@@ -1838,6 +2041,9 @@
                         existingCell.details = existingCell.details.filter(d => !d.startsWith("Manual Override:"));
                         existingCell.details.push(note);
                         row.cellsByColKey.set(edit.colKey, existingCell);
+                        let rowSum = 0;
+                        row.cellsByColKey.forEach(c => { rowSum += (c && c.dutyCount ? c.dutyCount : 0); });
+                        row.totalDailyDuties = rowSum;
                     }
                 }
             });
@@ -1887,6 +2093,7 @@
         const matrix = TDM_CACHE.classMatrixCache.get(TDM_CACHE.selectedClassKey) || { teacherGroups: [], columns: [], rows: [] };
 
         currentFilteredRows = matrix.rows.filter(row => {
+            if (row.totalDailyDuties !== undefined && row.totalDailyDuties === 0) return false;
             if (!row.isoDate) return !(fromVal || toVal);
             if (fromVal && row.isoDate < fromVal) return false;
             if (toVal && row.isoDate > toVal) return false;
@@ -1980,7 +2187,7 @@
         const teacherHeaderHtml = teacherGroups.map(tg => `
             <th class="tdm-teacher-th" colspan="${tg.columns.length}" title="${esc(tg.name)} (${esc(tg.id)}) — ${tg.columns.length} subject(s)">
                 <div class="tdm-vtext-wrap">
-                    <span class="tdm-vtext">${esc(tg.name)}</span>
+                    <span class="tdm-vtext">${formatTeacherHeaderHtml(tg.name)}</span>
                 </div>
             </th>`
         ).join("");
@@ -2141,14 +2348,23 @@
        A4 LANDSCAPE VECTOR PRINT ENGINE — window.tePrintDutyMatrix
     ----------------------------------------------------------------------- */
     window.tePrintDutyMatrix = function () {
-        if (!currentFilteredRows.length || !currentFilteredColumns.length) {
+        const teacherGroups = currentFilteredTeacherGroups;
+        const cols = currentFilteredColumns;
+        const rows = currentFilteredRows.filter(row => {
+            if (row.totalDailyDuties !== undefined && row.totalDailyDuties === 0) return false;
+            let sum = 0;
+            cols.forEach(c => {
+                const cell = row.cellsByColKey.get(c.colKey);
+                sum += cell ? cell.dutyCount : 0;
+            });
+            return sum > 0;
+        });
+
+        if (!rows.length || !cols.length) {
             showToast("No matrix records available to print.", "error");
             return;
         }
 
-        const rows = currentFilteredRows;
-        const teacherGroups = currentFilteredTeacherGroups;
-        const cols = currentFilteredColumns;
         const classLabel = getSelectedClassLabel();
         const fromVal = TDM_CACHE.fromDate || "";
         const toVal = TDM_CACHE.toDate || "";
@@ -2193,7 +2409,7 @@
 
         const teacherHeaderHtml = teacherGroups.map(tg => `
             <th class="t-col grp-end" colspan="${tg.columns.length}">
-                <div class="v-wrap"><span class="v-txt">${esc(tg.name)}</span></div>
+                <div class="v-wrap"><span class="v-txt">${formatTeacherHeaderHtml(tg.name)}</span></div>
             </th>`
         ).join("");
 
@@ -2268,9 +2484,9 @@
     table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: ${fontSize}; }
     th, td { border: 1px solid #1e293b !important; padding: 3px 2px; text-align: center; vertical-align: middle; }
     th { background: #f1f5f9 !important; font-weight: 800; font-size: ${headerFontSize}; color: #0f172a; }
-    th.t-col { vertical-align: bottom; padding: 5px 2px; }
-    .v-wrap { display: flex; align-items: center; justify-content: center; height: 92px; margin: 0 auto; }
-    .v-txt { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; line-height: 1.1; font-weight: 800; }
+    th.t-col { vertical-align: bottom; padding: 5px 2px 4px; }
+    .v-wrap { display: flex; align-items: flex-end; justify-content: center; min-height: 96px; height: auto; padding-bottom: 4px; margin: 0 auto; }
+    .v-txt { writing-mode: vertical-rl; transform: rotate(180deg); white-space: normal; line-height: 1.1; padding-bottom: 4px; font-weight: 800; text-align: left; display: inline-block; }
     th.s-col { background: #e2e8f0 !important; font-size: ${headerFontSize}; font-weight: 900; text-transform: uppercase; padding: 3px 2px; }
     th.grp-end, td.grp-end { border-right: 1.6px solid #0f172a !important; }
     td.left { text-align: left; padding-left: 4px; padding-right: 4px; }
