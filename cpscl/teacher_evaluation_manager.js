@@ -238,12 +238,16 @@
         ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const asList   = d  => {
         if (!d) return [];
-        if (Array.isArray(d)) return d.filter(Boolean);
+        if (Array.isArray(d)) {
+            return d
+                .map((v, idx) => (v && typeof v === "object" ? { ...v, _fbKey: String(idx) } : null))
+                .filter(Boolean);
+        }
         if (typeof d === "object") {
             return Object.entries(d).map(([k, v]) => {
                 if (!v || typeof v !== "object") return null;
                 const id = v.emp_id || v.empId || v.EMP_ID || v["EMP ID"] || v.teacher_id || v.id || k;
-                return { ...v, emp_id: id, id: id };
+                return { ...v, _fbKey: String(k), emp_id: id, id: id };
             }).filter(Boolean);
         }
         return [];
@@ -538,13 +542,25 @@
         examList = Array.from(exMap.values())
             .sort((a, b) => String(b.date || b.exam_date || "").localeCompare(String(a.date || a.exam_date || "")));
 
-        // 5. Class 10 / SSC 27 students
+        // 5. Class 10 / SSC 27 students (preserve exact Firebase node key as _fbKey)
         const stdRaw = await getJSON("cpscl_students");
-        allStudents = asList(stdRaw).filter(s => {
-            const cName = String(s.class_name || s.class || s["Class Name *"] || "").trim().toLowerCase();
-            const bName = String(s.section_batch || s.section || s.batch || s["Section/Batch *"] || "").trim().toLowerCase();
-            return (cName.includes("10") || cName.includes("ssc") || bName.includes("ssc") || bName.includes("27")) && !cName.includes("8");
-        });
+        const normalizeStudentRecord = (fbKey, v) => {
+            if (!v || typeof v !== "object") return null;
+            const keyStr = String(fbKey);
+            const realStuId = [v.id, v.stu_id, keyStr].find(x => x && String(x).startsWith("stu_")) || v.id || keyStr;
+            return { ...v, _fbKey: keyStr, id: realStuId };
+        };
+        const rawStudentEntries = Array.isArray(stdRaw)
+            ? stdRaw.map((v, idx) => [idx, v])
+            : (stdRaw && typeof stdRaw === "object" ? Object.entries(stdRaw) : []);
+        allStudents = rawStudentEntries
+            .map(([k, v]) => normalizeStudentRecord(k, v))
+            .filter(Boolean)
+            .filter(s => {
+                const cName = String(s.class_name || s.class || s["Class Name *"] || "").trim().toLowerCase();
+                const bName = String(s.section_batch || s.section || s.batch || s["Section/Batch *"] || "").trim().toLowerCase();
+                return (cName.includes("10") || cName.includes("ssc") || bName.includes("ssc") || bName.includes("27")) && !cName.includes("8");
+            });
 
         // 6. Shallow index of cpscl_exam_marks keys (read-only — no writes)
         try {
@@ -1572,7 +1588,7 @@
 
     /* =======================================================================
        TAB 3 — STUDENT RELIGION SETUP  (Preserved — 1-Click IME / HME Toggle)
-       SAFETY: Writes only to cpscl_students/${sId}/religion — NEVER marks.
+       SAFETY: Writes only to cpscl_students/${fbKey}/religion — NEVER marks.
     ======================================================================= */
     function renderReligionSetup() {
         const body = document.getElementById("te-body");
@@ -1595,18 +1611,19 @@
         });
 
         const rows = allStudents.map(st => {
-            const sId     = String(st.student_id || st.std_id || st.id || "").trim();
-            const sName   = String(st.student_name || st.name_english || st.name || "Student").trim();
-            const isHindu = norm(st.religion) === "hinduism" || norm(st.religion) === "hindu";
+            const displayId = String(st.student_id || st.std_id || st.id || st._fbKey || "").trim();
+            const toggleKey = String(st._fbKey || st.id || st.student_id || st.std_id || "").trim();
+            const sName     = String(st.student_name || st.name_english || st.name || "Student").trim();
+            const isHindu   = norm(st.religion) === "hinduism" || norm(st.religion) === "hindu";
 
             return `
             <tr>
-                <td><strong>${esc(sId)}</strong></td>
+                <td><strong>${esc(displayId)}</strong></td>
                 <td><strong>${esc(sName)}</strong></td>
                 <td><span style="font-weight:700;color:#64748b;">${esc(st.class_name || "Class 10")} (${esc(st.section_batch || "SSC 27")})</span></td>
                 <td>
                     <button type="button" class="te-toggle-pill ${isHindu ? "hindu" : "islam"}"
-                        onclick="window.teToggleReligion('${esc(sId)}', ${!isHindu})">
+                        onclick="window.teToggleReligion('${esc(toggleKey)}', ${!isHindu})">
                         <i class="fa-solid ${isHindu ? "fa-om" : "fa-star-and-crescent"}"></i>
                         <span>${isHindu ? "Hinduism" : "Islam"}</span>
                         <span style="opacity:.65;font-size:.72rem;">(Click to Switch)</span>
@@ -1645,18 +1662,114 @@
         </div>`;
     }
 
-    window.teToggleReligion = async function (sId, makeHindu) {
-        const student = allStudents.find(s => String(s.student_id || s.std_id || s.id || "").trim() === sId);
-        if (!student) return;
-        const prevRel = student.religion;
-        const newRel  = makeHindu ? "hinduism" : "islam";
-        student.religion = newRel;
+    function syncStudentReligionCache(fbKey, student, sId, newRel, nowIso) {
         try {
-            // SAFE: writes only religion field, never touches cpscl_exam_marks
-            await patchJSON(`cpscl_students/${sId}`, { religion: newRel });
+            const rawCache = localStorage.getItem("cpscl_students_cache");
+            if (!rawCache) return;
+            const parsed = JSON.parse(rawCache);
+            const targetKeys = [fbKey, student._fbKey, student.id, student.stu_id, student.student_id, student.std_id, sId]
+                .filter(v => v !== undefined && v !== null && String(v).trim() !== "")
+                .map(v => String(v).trim());
+
+            const matchesStudent = item => {
+                if (!item || typeof item !== "object") return false;
+                const itemKeys = [item._fbKey, item.id, item.stu_id, item.student_id, item.std_id]
+                    .filter(v => v !== undefined && v !== null && String(v).trim() !== "")
+                    .map(v => String(v).trim());
+                return itemKeys.some(k => targetKeys.includes(k));
+            };
+
+            if (Array.isArray(parsed)) {
+                let changed = false;
+                const updated = parsed.map(item => {
+                    if (matchesStudent(item)) {
+                        changed = true;
+                        return { ...item, religion: newRel, updatedAt: nowIso };
+                    }
+                    return item;
+                });
+                if (changed) localStorage.setItem("cpscl_students_cache", JSON.stringify(updated));
+            } else if (parsed && typeof parsed === "object") {
+                let changed = false;
+                Object.keys(parsed).forEach(k => {
+                    if (k === fbKey || matchesStudent(parsed[k])) {
+                        parsed[k] = { ...parsed[k], religion: newRel, updatedAt: nowIso };
+                        changed = true;
+                    }
+                });
+                if (changed) localStorage.setItem("cpscl_students_cache", JSON.stringify(parsed));
+            }
+        } catch (err) {
+            console.warn("[CPSCL] Failed to update cpscl_students_cache:", err);
+        }
+    }
+
+    async function cleanupOrphanStudentNodes(fbKey, candidateIds) {
+        const uniqueCandidates = Array.from(new Set(
+            candidateIds
+                .filter(v => v !== undefined && v !== null && String(v).trim() !== "")
+                .map(v => String(v).trim())
+                .filter(k => k !== fbKey)
+        ));
+        for (const orphanKey of uniqueCandidates) {
+            try {
+                const node = await getJSON(`cpscl_students/${encodeURIComponent(orphanKey)}`);
+                if (!node || typeof node !== "object") continue;
+                const hasClassOrIdentity = Boolean(
+                    node.class_name || node.class || node["Class Name *"] ||
+                    node.student_name || node.name_english || node.name ||
+                    node.std_id || node.student_id
+                );
+                if (!hasClassOrIdentity) {
+                    if (typeof window.writeToFirebase === "function") {
+                        await window.writeToFirebase(`cpscl_students/${orphanKey}`, null);
+                    } else {
+                        await deleteJSON(`cpscl_students/${encodeURIComponent(orphanKey)}`);
+                    }
+                }
+            } catch (err) {
+                console.warn(`[CPSCL] Orphan cleanup skipped for ${orphanKey}:`, err);
+            }
+        }
+    }
+
+    window.teToggleReligion = async function (sId, makeHindu) {
+        const lookupKey = String(sId || "").trim();
+        const student = allStudents.find(s =>
+            [s._fbKey, s.id, s.stu_id, s.student_id, s.std_id]
+                .some(v => v != null && String(v).trim() === lookupKey)
+        );
+        if (!student) return;
+
+        const prevRel       = student.religion;
+        const prevUpdatedAt = student.updatedAt;
+        const newRel        = makeHindu ? "Hinduism" : "Islam";
+        const nowIso        = new Date().toISOString();
+        const fbKey         = String(student._fbKey || student.id || lookupKey).trim();
+        const sName         = String(student.student_name || student.name_english || student.name || "Student").trim();
+
+        student.religion  = newRel;
+        student.updatedAt = nowIso;
+
+        try {
+            // SAFE: updates only religion & updatedAt under exact student node, never touches cpscl_exam_marks
+            if (typeof window.writeToFirebase === "function") {
+                await window.writeToFirebase(`cpscl_students/${fbKey}/religion`, newRel);
+                await window.writeToFirebase(`cpscl_students/${fbKey}/updatedAt`, nowIso);
+            } else {
+                await patchJSON(`cpscl_students/${encodeURIComponent(fbKey)}`, {
+                    religion: newRel,
+                    updatedAt: nowIso
+                });
+            }
+
+            await cleanupOrphanStudentNodes(fbKey, [lookupKey, student.student_id, student.std_id]);
+            syncStudentReligionCache(fbKey, student, lookupKey, newRel, nowIso);
             renderReligionSetup();
+            showToast(`Religion updated to ${newRel} for ${sName}.`, "success");
         } catch (e) {
-            student.religion = prevRel;
+            student.religion  = prevRel;
+            student.updatedAt = prevUpdatedAt;
             showToast("Religion update failed: " + e.message, "error");
             renderReligionSetup();
         }

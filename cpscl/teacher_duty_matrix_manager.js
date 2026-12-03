@@ -1,16 +1,17 @@
 /* ==========================================================================
    MODULE  : CPSCL Academic ERP — Teacher Evaluation & Duty Matrix Register
-   VERSION : 2.0
+   VERSION : 2.1
    PATH    : cpscl/teacher_duty_matrix_manager.js
    ARCH    : 100% Direct Firebase REST | Strictly Read-Only on cpscl_exam_marks
    FEATURES:
+     - 100% English Corporate UI & A4 Landscape Vector Print Engine
      - Dynamic Class Selector (Class 6-12 / SSC / HSC + Auto-Discovered Classes)
-     - In-Memory State Caching with Instant Tab Switching & Manual রিফ্রেশ Button
+     - In-Memory State Caching with Instant Tab Switching & Manual Refresh Button
+     - Interactive Inline "Edit Duties" Mode with Highlighted Edits & Batch Save
      - Vertical Teacher Headers (Space-Saving Orientation)
      - 3-Letter Subject Code Sub-Headers (BGS, GEO, PHY, MAT, etc.)
      - Multi-Subject Teacher Support (Merged Colspan Header + Independent Columns)
      - Full Chronological Daily Test / Exam Discovery (Legacy + Modern Fallback)
-     - A4 Landscape Vector Print Engine with Formal Signature Blocks
    ========================================================================== */
 
 (function () {
@@ -125,7 +126,7 @@
     };
 
     /* -----------------------------------------------------------------------
-       IN-MEMORY CACHE STATE (Persists across tab switches until রিফ্রেশ)
+       IN-MEMORY CACHE STATE (Persists across tab switches until Refresh)
     ----------------------------------------------------------------------- */
     const TDM_CACHE = {
         loaded: false,
@@ -141,6 +142,7 @@
         shallowMarksKeys: [],
         etaByExamId: new Map(),
         overridesByExamId: new Map(),
+        dutyOverridesByExamId: new Map(), // examId -> { [safeColKey]: { colKey, dutyCount, ... } }
         marksByNodeKey: new Map(),
         classOptions: [],          // [{ key, label, order, examCount }]
         classMatrixCache: new Map(), // classKey -> { teacherGroups, columns, rows }
@@ -154,6 +156,10 @@
     let currentFilteredTeacherGroups = [];
     let currentFilteredColumns = [];
     let activeBuildToken = 0;
+
+    // Interactive inline edit mode state
+    let isEditMode = false;
+    const pendingEdits = new Map(); // `${examId}:::${colKey}` -> { examId, colKey, originalCount, newCount, col }
 
     /* -----------------------------------------------------------------------
        TOAST HELPER (Reuses global cpsclShowToast if present)
@@ -428,7 +434,8 @@
     }
 
     /* -----------------------------------------------------------------------
-       FIREBASE REST READ WRAPPERS (Strictly Read-Only)
+       FIREBASE REST READ & BATCH WRITE WRAPPERS
+       (Strictly Read-Only on cpscl_exam_marks; batch writes to duty overrides)
     ----------------------------------------------------------------------- */
     async function getJSON(path) {
         try {
@@ -441,6 +448,27 @@
             console.warn(`[CPSCL][TDM] Fetch failed (${path}):`, e);
             return null;
         }
+    }
+
+    async function patchJSON(path, body) {
+        const cleanPath = String(path || "").replace(/^\/+/, "");
+        const urlPath = cleanPath.includes(".json") ? cleanPath : `${cleanPath}.json`;
+        const r = await fetch(`${DB}/${urlPath}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+        });
+        if (!r.ok) {
+            let detail = "";
+            try {
+                const errObj = await r.json();
+                detail = errObj.error || JSON.stringify(errObj);
+            } catch (_) {
+                detail = await r.text();
+            }
+            throw new Error(`Firebase PATCH failed (${r.status}): ${detail}`);
+        }
+        return await r.json();
     }
 
     /* -----------------------------------------------------------------------
@@ -475,6 +503,12 @@
         .tdm-btn.orange:hover { background: #c2410c; }
         .tdm-btn.refresh { background: #0f766e; color: #ffffff; }
         .tdm-btn.refresh:hover { background: #0d9488; }
+        .tdm-btn.edit { background: #2563eb; color: #ffffff; }
+        .tdm-btn.edit:hover { background: #1d4ed8; }
+        .tdm-btn.save { background: #059669; color: #ffffff; box-shadow: 0 2px 6px rgba(5,150,105,.25); }
+        .tdm-btn.save:hover { background: #047857; }
+        .tdm-btn.cancel { background: #e2e8f0; color: #1e293b; border: 1.5px solid #cbd5e1; }
+        .tdm-btn.cancel:hover { background: #cbd5e1; color: #0f172a; }
         .tdm-btn.ghost { background: #ffffff; border: 1.5px solid #cbd5e1; color: #334155; }
         .tdm-btn.ghost:hover { background: #f1f5f9; border-color: #94a3b8; color: #0f172a; }
 
@@ -560,8 +594,58 @@
         .tdm-exam-date { font-size: .7rem; font-weight: 600; color: #64748b; margin-top: 2px; white-space: nowrap; }
 
         .tdm-count-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 5px; border-radius: 50px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-weight: 800; font-size: .76rem; cursor: default; }
+        .tdm-count-pill.tdm-manual { background: #eff6ff; color: #1d4ed8; border-color: #93c5fd; }
         .tdm-dash { color: #94a3b8; font-weight: 600; }
         .tdm-empty { padding: 38px 20px; text-align: center; color: #64748b; background: #f8fafc; border-radius: 14px; border: 1.5px dashed #cbd5e1; }
+
+        /* Interactive Edit Mode Cells */
+        .tdm-table td.tdm-edit-cell { padding: 4px 2px !important; background: #ffffff; }
+        .tdm-table td.tdm-cell-modified { background: #fef9c3 !important; box-shadow: inset 0 0 0 1.5px #f59e0b; }
+        .tdm-duty-input {
+            width: 34px;
+            height: 26px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 6px;
+            text-align: center;
+            font-weight: 800;
+            font-size: .76rem;
+            color: #0f172a;
+            background: #f8fafc;
+            outline: none;
+            padding: 0 2px;
+            transition: all .15s ease;
+            -moz-appearance: textfield;
+        }
+        .tdm-duty-input::-webkit-outer-spin-button,
+        .tdm-duty-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .tdm-duty-input:focus {
+            border-color: #2563eb;
+            background: #ffffff;
+            box-shadow: 0 0 0 2px rgba(37,99,235,.18);
+        }
+        .tdm-table td.tdm-cell-modified .tdm-duty-input {
+            border-color: #d97706;
+            background: #fef08a;
+            color: #92400e;
+        }
+        .tdm-edit-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            background: #fefce8;
+            border: 1.5px solid #fde047;
+            color: #854d0e;
+            padding: 8px 14px;
+            border-radius: 12px;
+            font-size: .78rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
 
         @media (max-width: 768px) {
             .tdm-head { border-radius: 16px; }
@@ -608,21 +692,22 @@
     }
 
     /* -----------------------------------------------------------------------
-       BASE CLOUD FETCH (Runs once, cached in TDM_CACHE until manual রিফ্রেশ)
+       BASE CLOUD FETCH (Runs once, cached in TDM_CACHE until manual Refresh)
     ----------------------------------------------------------------------- */
     async function loadBaseCloudData(forceRefresh = false) {
         if (TDM_CACHE.loaded && !forceRefresh) return;
         if (TDM_CACHE.loadingPromise && !forceRefresh) return TDM_CACHE.loadingPromise;
 
         TDM_CACHE.loadingPromise = (async () => {
-            const [teacherResults, assignmentsRaw, subjectsMasterRaw, ssc27Raw, allExRaw, stdRaw, shallowObj] = await Promise.all([
+            const [teacherResults, assignmentsRaw, subjectsMasterRaw, ssc27Raw, allExRaw, stdRaw, shallowObj, dutyOverridesRaw] = await Promise.all([
                 Promise.all(TEACHER_PATHS.map(p => getJSON(p))),
                 getJSON("teaching_assignments"),
                 getJSON("subjects_master"),
                 getJSON("cpscl_ssc27_exams"),
                 getJSON("cpscl_exams"),
                 getJSON("cpscl_students"),
-                getJSON("cpscl_exam_marks.json?shallow=true")
+                getJSON("cpscl_exam_marks.json?shallow=true"),
+                getJSON("cpscl_duty_matrix_overrides")
             ]);
 
             // 1. Teachers directory (deduplicated across all 3 paths)
@@ -690,9 +775,19 @@
             });
             TDM_CACHE.rawExams = Array.from(exMap.values());
 
-            // 4. Students & shallow marks index
+            // 4. Students, shallow marks index & manual duty matrix overrides
             TDM_CACHE.rawStudents = asList(stdRaw);
             TDM_CACHE.shallowMarksKeys = (shallowObj && typeof shallowObj === "object") ? Object.keys(shallowObj) : [];
+
+            const dutyOvMap = new Map();
+            if (dutyOverridesRaw && typeof dutyOverridesRaw === "object") {
+                Object.entries(dutyOverridesRaw).forEach(([exKey, exOverrides]) => {
+                    if (exOverrides && typeof exOverrides === "object") {
+                        dutyOvMap.set(exKey, exOverrides);
+                    }
+                });
+            }
+            TDM_CACHE.dutyOverridesByExamId = dutyOvMap;
 
             // 5. Discover dynamic class list (base classes + any discovered in exams/students)
             const classMap = new Map();
@@ -783,19 +878,84 @@
         return false;
     }
 
-    function groupFuzzyMatch(recGroup, slotGroup) {
-        const rg = norm(recGroup);
-        const sg = norm(slotGroup);
-        if (!rg || rg === "all" || rg === "allgroups" || !sg || sg === "all" || sg === "allgroups") return true;
-        if (rg === sg) return true;
+    function isGroupDHumanitiesBranch(groupName) {
+        const raw = String(groupName || "").trim();
+        if (!raw) return false;
+        const lower = raw.toLowerCase();
+        return /\b(humanities|humanity|arts|hum)\b/i.test(lower)
+            || /(মানবিক|কলা)/.test(raw)
+            || norm(raw).includes("humanities");
+    }
 
-        const shortG = g => {
-            if (g.includes("humanities") || g.includes("arts")) return "groupdhumanities";
-            if (g.includes("business") || g.includes("commerce")) return "groupdbusiness";
-            const m = g.match(/group([a-d])/);
-            return m ? `group${m[1]}` : g;
+    function isGroupDBusinessBranch(groupName) {
+        const raw = String(groupName || "").trim();
+        if (!raw) return false;
+        const lower = raw.toLowerCase();
+        return /\b(business\s*studies|business|commerce|b\.?\s*studies|bus|com)\b/i.test(lower)
+            || /(ব্যবসায়|ব্যবসায়|বাণিজ্য)/.test(raw)
+            || norm(raw).includes("business");
+    }
+
+    /**
+     * Returns true when a group/section label belongs to Group D
+     * (either Humanities, Business Studies, or combined Group D).
+     */
+    function isGroupDBranch(groupName) {
+        const raw = String(groupName || "").trim();
+        if (!raw) return false;
+        if (isGroupDHumanitiesBranch(raw) || isGroupDBusinessBranch(raw)) return true;
+        const lower = raw.toLowerCase();
+        const n = norm(raw);
+        return /(?:^|[\s_-])group[\s_-]*d(?:$|[\s_(-])/i.test(lower)
+            || /^d\s*\(/i.test(lower)
+            || n === "groupd"
+            || n.startsWith("groupd");
+    }
+
+    /**
+     * Maps a duty's group/section string to its canonical institutional section key
+     * so Science A, B, C remain 3 distinct duties while Group D (Humanities +
+     * Business Studies) merges into a single combined Group D section ("group_d").
+     */
+    function getDutySectionKey(groupName) {
+        if (isGroupDBranch(groupName)) return "group_d";
+        const raw = String(groupName || "").trim();
+        const lower = raw.toLowerCase();
+        if (/(?:^|[\s_-])group[\s_-]*a(?:$|[\s_(-])/i.test(lower) || /^a\s*\(/i.test(lower) || /\bscience\s*a\b/i.test(lower)) {
+            return "group_a";
+        }
+        if (/(?:^|[\s_-])group[\s_-]*b(?:$|[\s_(-])/i.test(lower) || /^b\s*\(/i.test(lower) || /\bscience\s*b\b/i.test(lower)) {
+            return "group_b";
+        }
+        if (/(?:^|[\s_-])group[\s_-]*c(?:$|[\s_(-])/i.test(lower) || /^c\s*\(/i.test(lower) || /\bscience\s*c\b/i.test(lower)) {
+            return "group_c";
+        }
+        return norm(raw) || (raw ? raw.toLowerCase() : "allgroups");
+    }
+
+    function groupFuzzyMatch(recGroup, slotGroup) {
+        const rawRec = String(recGroup || "").trim();
+        const rawSlot = String(slotGroup || "").trim();
+        const rg = norm(rawRec);
+        const sg = norm(rawSlot);
+        if (!rawRec || rg === "all" || rg === "allgroups" || !rawSlot || sg === "all" || sg === "allgroups") return true;
+        if (rg && sg && rg === sg) return true;
+
+        const shortG = (raw, n) => {
+            const hasHum = isGroupDHumanitiesBranch(raw);
+            const hasBus = isGroupDBusinessBranch(raw);
+            if (hasHum && hasBus) return "groupdcombined";
+            if (hasHum) return "groupdhumanities";
+            if (hasBus) return "groupdbusiness";
+            if (isGroupDBranch(raw)) return "groupdcombined";
+            const m = n.match(/group([a-c])/);
+            return m ? `group${m[1]}` : (n || raw.toLowerCase());
         };
-        return shortG(rg) === shortG(sg);
+        const rShort = shortG(rawRec, rg);
+        const sShort = shortG(rawSlot, sg);
+        if (rShort === "groupdcombined" && sShort.startsWith("groupd")) return true;
+        if (sShort === "groupdcombined" && rShort.startsWith("groupd")) return true;
+        return rShort === sShort;
     }
 
     function resolveTeachersForFallbackDuty(subjectName, groupName) {
@@ -926,26 +1086,39 @@
         let trackGroupCount = 1;
         if (!usedOverrides) {
             const gLower = gTrim.toLowerCase();
-            if (gLower.includes("science")) {
+            const isHum = isGroupDHumanitiesBranch(gTrim);
+            const isBus = isGroupDBusinessBranch(gTrim);
+            const isCombinedD = (isHum && isBus) || (!isHum && !isBus && isGroupDBranch(gTrim));
+            const studentSec = s => String(s.section_batch || s.section || s.group || s.department || "").toLowerCase();
+
+            if (gLower.includes("science") || gTrim.includes("বিজ্ঞান")) {
                 candidates = classStudents.filter(s => {
-                    const sec = String(s.section_batch || s.section || s.group || s.department || "").toLowerCase();
-                    return sec.includes("sci") || (!sec.includes("hum") && !sec.includes("arts") && !sec.includes("bus") && !sec.includes("com"));
+                    const sec = studentSec(s);
+                    return sec.includes("sci") || sec.includes("বিজ্ঞান")
+                        || (!sec.includes("hum") && !sec.includes("arts") && !sec.includes("bus") && !sec.includes("com")
+                            && !sec.includes("মানবিক") && !sec.includes("ব্যবসায়") && !sec.includes("ব্যবসায়"));
                 });
-                const sciGroups = (examGroups || []).filter(g => String(g.name || g).toLowerCase().includes("science"));
+                const sciGroups = (examGroups || []).filter(g => /science|বিজ্ঞান/i.test(String(g.name || g)));
                 trackGroupCount = Math.max(1, sciGroups.length || 3);
-            } else if (gLower.includes("humanities") || gLower.includes("arts")) {
+            } else if (isCombinedD) {
                 candidates = classStudents.filter(s => {
-                    const sec = String(s.section_batch || s.section || s.group || s.department || "").toLowerCase();
-                    return sec.includes("hum") || sec.includes("arts");
+                    const sec = studentSec(s);
+                    return isGroupDBranch(sec) || sec.includes("hum") || sec.includes("arts") || sec.includes("bus") || sec.includes("com");
                 });
-                const humGroups = (examGroups || []).filter(g => /humanities|arts/i.test(String(g.name || g)));
+                trackGroupCount = 1;
+            } else if (isHum) {
+                candidates = classStudents.filter(s => {
+                    const sec = studentSec(s);
+                    return sec.includes("hum") || sec.includes("arts") || sec.includes("মানবিক") || sec.includes("কলা");
+                });
+                const humGroups = (examGroups || []).filter(g => isGroupDHumanitiesBranch(String(g.name || g)));
                 trackGroupCount = Math.max(1, humGroups.length || 1);
-            } else if (gLower.includes("business") || gLower.includes("commerce")) {
+            } else if (isBus) {
                 candidates = classStudents.filter(s => {
-                    const sec = String(s.section_batch || s.section || s.group || s.department || "").toLowerCase();
-                    return sec.includes("bus") || sec.includes("com");
+                    const sec = studentSec(s);
+                    return sec.includes("bus") || sec.includes("com") || sec.includes("ব্যবসায়") || sec.includes("ব্যবসায়") || sec.includes("বাণিজ্য");
                 });
-                const busGroups = (examGroups || []).filter(g => /business|commerce/i.test(String(g.name || g)));
+                const busGroups = (examGroups || []).filter(g => isGroupDBusinessBranch(String(g.name || g)));
                 trackGroupCount = Math.max(1, busGroups.length || 1);
             } else {
                 candidates = classStudents.slice();
@@ -1061,10 +1234,11 @@
                 const grpTrim = String(group || "All Groups").trim();
                 if (!subTrim) return;
                 const tInfo = resolveCanonicalTeacher(tId, tName);
-                const sig = `${canonicalSubjectKey(subTrim)}__${norm(grpTrim)}__${tInfo.key}`;
+                const grpSig = norm(grpTrim) || grpTrim.toLowerCase();
+                const sig = `${canonicalSubjectKey(subTrim)}__${grpSig}__${tInfo.key}`;
                 if (seenDutySig.has(sig)) return;
                 seenDutySig.add(sig);
-                coveredSubGroupKeys.add(`${canonicalSubjectKey(subTrim)}__${norm(grpTrim)}`);
+                coveredSubGroupKeys.add(`${canonicalSubjectKey(subTrim)}__${grpSig}`);
                 duties.push({ subject: subTrim, group: grpTrim, tInfo });
             };
 
@@ -1181,8 +1355,10 @@
                 cellsByColKey: new Map() // colKey -> { dutyCount, marksSum, details: [] }
             };
 
-            // Evaluate each duty independently per (teacher, subject) column
-            await Promise.all(duties.map(async duty => {
+            // Evaluate each duty slot, then aggregate per (teacher, subject) column.
+            // Science Groups A, B, C count 1 each; Group D (Humanities + Business Studies)
+            // is a single combined section and is capped/deduplicated at 1 duty per exam.
+            const evaluatedSlots = await Promise.all(duties.map(async duty => {
                 const col = ensureColumn(duty.tInfo, duty.subject);
                 const marksObj = await getSubjectMarks(examId, duty.subject);
 
@@ -1220,16 +1396,73 @@
                     }
                 }
 
-                if (isEvaluated) {
-                    if (!rowObj.cellsByColKey.has(col.colKey)) {
-                        rowObj.cellsByColKey.set(col.colKey, { dutyCount: 0, marksSum: 0, details: [] });
-                    }
-                    const cell = rowObj.cellsByColKey.get(col.colKey);
-                    cell.dutyCount += 1;
-                    cell.marksSum += marksSubmitted;
-                    cell.details.push(`${duty.group}: ${marksSubmitted} marks`);
-                }
+                return { col, duty, marksSubmitted, isEvaluated };
             }));
+
+            const countedSectionsByColKey = new Map(); // colKey -> Set<sectionKey>
+            evaluatedSlots.forEach(({ col, duty, marksSubmitted, isEvaluated }) => {
+                if (!isEvaluated) return;
+
+                if (!rowObj.cellsByColKey.has(col.colKey)) {
+                    rowObj.cellsByColKey.set(col.colKey, { dutyCount: 0, marksSum: 0, details: [] });
+                }
+                if (!countedSectionsByColKey.has(col.colKey)) {
+                    countedSectionsByColKey.set(col.colKey, new Set());
+                }
+
+                const cell = rowObj.cellsByColKey.get(col.colKey);
+                const countedSections = countedSectionsByColKey.get(col.colKey);
+                const sectionKey = getDutySectionKey(duty.group);
+
+                if (!countedSections.has(sectionKey)) {
+                    countedSections.add(sectionKey);
+                    cell.dutyCount += 1;
+                    cell.details.push(`${duty.group}: ${marksSubmitted} marks`);
+                } else {
+                    const mergeLabel = sectionKey === "group_d"
+                        ? "merged into Group D (1 duty)"
+                        : "merged";
+                    cell.details.push(`${duty.group}: ${marksSubmitted} marks (${mergeLabel})`);
+                }
+                cell.marksSum += marksSubmitted;
+            });
+
+            // Apply any admin manual duty overrides stored in cpscl_duty_matrix_overrides/{examId}
+            const manualExamOv = TDM_CACHE.dutyOverridesByExamId.get(examId)
+                || TDM_CACHE.dutyOverridesByExamId.get(cleanKey(examId));
+            if (manualExamOv && typeof manualExamOv === "object") {
+                Object.entries(manualExamOv).forEach(([safeColKey, ov]) => {
+                    if (!ov || typeof ov !== "object" || ov.dutyCount === undefined || ov.dutyCount === null) return;
+                    const countVal = Math.max(0, parseInt(ov.dutyCount, 10) || 0);
+                    let targetColKey = ov.colKey || "";
+
+                    // Ensure column exists if manual override assigns >0 duty
+                    if (targetColKey && ov.teacherName && ov.subjectName && countVal > 0) {
+                        const tInfo = resolveCanonicalTeacher(ov.teacherId, ov.teacherName);
+                        const ensured = ensureColumn(tInfo, ov.subjectName);
+                        targetColKey = ensured.colKey;
+                    } else if (!targetColKey) {
+                        for (const tg of teacherGroupMap.values()) {
+                            for (const col of tg.columnsMap.values()) {
+                                if (cleanKey(col.colKey) === safeColKey) {
+                                    targetColKey = col.colKey;
+                                    break;
+                                }
+                            }
+                            if (targetColKey) break;
+                        }
+                    }
+
+                    if (!targetColKey) return;
+                    const existing = rowObj.cellsByColKey.get(targetColKey) || { dutyCount: 0, marksSum: 0, details: [] };
+                    existing.dutyCount = countVal;
+                    existing.isManualOverride = true;
+                    const note = `Manual Override: ${countVal} duty(ies)`;
+                    existing.details = existing.details.filter(d => !d.startsWith("Manual Override:"));
+                    existing.details.push(note);
+                    rowObj.cellsByColKey.set(targetColKey, existing);
+                });
+            }
 
             rows.push(rowObj);
         }
@@ -1316,10 +1549,21 @@
                             </select>
                         </div>
                         <div class="tdm-field" style="min-width:auto;">
-                            <label style="visibility:hidden;">Refresh</label>
-                            <button type="button" id="tdm-refresh-btn" class="tdm-btn refresh" onclick="window.tdmRefreshData()" title="Invalidate cache & fetch fresh data from Firebase">
-                                <i class="fa-solid fa-arrows-rotate"></i> রিফ্রেশ
-                            </button>
+                            <label style="visibility:hidden;">Actions</label>
+                            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                                <button type="button" id="tdm-refresh-btn" class="tdm-btn refresh" onclick="window.tdmRefreshData()" title="Invalidate cache and fetch fresh data from Firebase">
+                                    <i class="fa-solid fa-arrows-rotate"></i> Refresh
+                                </button>
+                                <button type="button" id="tdm-edit-btn" class="tdm-btn edit" onclick="window.tdmEnterEditMode()" style="${isEditMode ? "display:none;" : ""}" title="Edit duty counts inline directly on the matrix">
+                                    <i class="fa-solid fa-pen-to-square"></i> Edit Duties
+                                </button>
+                                <button type="button" id="tdm-save-btn" class="tdm-btn save" onclick="window.tdmSaveDutyChanges()" style="${isEditMode ? "" : "display:none;"}" title="Save all modified duty assignments to Firebase">
+                                    <i class="fa-solid fa-floppy-disk"></i> Save Changes
+                                </button>
+                                <button type="button" id="tdm-cancel-btn" class="tdm-btn cancel" onclick="window.tdmCancelEditMode()" style="${isEditMode ? "" : "display:none;"}" title="Discard unsaved changes and return to read-only view">
+                                    <i class="fa-solid fa-xmark"></i> Cancel
+                                </button>
+                            </div>
                         </div>
                         <div class="tdm-field">
                             <label for="tdm-filter-from">From Date</label>
@@ -1350,8 +1594,21 @@
         </div>`;
     }
 
+    function updateEditToolbarButtons() {
+        const editBtn = document.getElementById("tdm-edit-btn");
+        const saveBtn = document.getElementById("tdm-save-btn");
+        const cancelBtn = document.getElementById("tdm-cancel-btn");
+        if (editBtn) editBtn.style.display = isEditMode ? "none" : "";
+        if (saveBtn) saveBtn.style.display = isEditMode ? "" : "none";
+        if (cancelBtn) cancelBtn.style.display = isEditMode ? "" : "none";
+    }
+
     window.tdmOnClassChange = async function (classKey) {
         if (!classKey) return;
+        isEditMode = false;
+        pendingEdits.clear();
+        updateEditToolbarButtons();
+
         TDM_CACHE.selectedClassKey = classKey;
         const container = document.getElementById("tdm-matrix-container");
         const token = ++activeBuildToken;
@@ -1371,10 +1628,14 @@
     };
 
     window.tdmRefreshData = async function () {
+        isEditMode = false;
+        pendingEdits.clear();
+        updateEditToolbarButtons();
+
         const btn = document.getElementById("tdm-refresh-btn");
         if (btn) {
             btn.disabled = true;
-            btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> রিফ্রেশ হচ্ছে…`;
+            btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Refreshing…`;
         }
 
         // Invalidate ALL cached Firebase & matrix state
@@ -1382,6 +1643,7 @@
         TDM_CACHE.loadingPromise = null;
         TDM_CACHE.etaByExamId.clear();
         TDM_CACHE.overridesByExamId.clear();
+        TDM_CACHE.dutyOverridesByExamId.clear();
         TDM_CACHE.marksByNodeKey.clear();
         TDM_CACHE.classMatrixCache.clear();
 
@@ -1398,8 +1660,204 @@
             const liveBtn = document.getElementById("tdm-refresh-btn");
             if (liveBtn) {
                 liveBtn.disabled = false;
-                liveBtn.innerHTML = `<i class="fa-solid fa-arrows-rotate"></i> রিফ্রেশ`;
+                liveBtn.innerHTML = `<i class="fa-solid fa-arrows-rotate"></i> Refresh`;
             }
+        }
+    };
+
+    window.tdmEnterEditMode = function () {
+        if (!currentFilteredRows.length || !currentFilteredColumns.length) {
+            showToast("No matrix cells available to edit.", "info");
+            return;
+        }
+        isEditMode = true;
+        pendingEdits.clear();
+        updateEditToolbarButtons();
+        renderMatrixTable();
+    };
+
+    window.tdmCancelEditMode = function () {
+        isEditMode = false;
+        pendingEdits.clear();
+        updateEditToolbarButtons();
+        renderMatrixTable();
+    };
+
+    function getEffectiveCellCount(row, colKey) {
+        const editKey = `${row.examId}:::${colKey}`;
+        if (pendingEdits.has(editKey)) {
+            return pendingEdits.get(editKey).newCount;
+        }
+        const cell = row.cellsByColKey.get(colKey);
+        return cell ? cell.dutyCount : 0;
+    }
+
+    function recalculateLiveTotals() {
+        const rows = currentFilteredRows;
+        const cols = currentFilteredColumns;
+        const colTotals = new Map();
+        cols.forEach(c => colTotals.set(c.colKey, 0));
+
+        let grandTotal = 0;
+        rows.forEach(row => {
+            let rowSum = 0;
+            cols.forEach(c => {
+                const cnt = getEffectiveCellCount(row, c.colKey);
+                rowSum += cnt;
+                colTotals.set(c.colKey, colTotals.get(c.colKey) + cnt);
+            });
+            grandTotal += rowSum;
+            const rowTotalEl = document.querySelector(`[data-row-total="${CSS.escape(row.examId)}"]`);
+            if (rowTotalEl) {
+                rowTotalEl.innerHTML = rowSum > 0 ? String(rowSum) : '<span class="tdm-dash">-</span>';
+            }
+        });
+
+        cols.forEach(c => {
+            const total = colTotals.get(c.colKey) || 0;
+            const colTotalEl = document.querySelector(`[data-col-total="${CSS.escape(c.colKey)}"]`);
+            if (colTotalEl) {
+                colTotalEl.innerHTML = total > 0 ? String(total) : '<span class="tdm-dash">-</span>';
+            }
+        });
+
+        const grandTotalEl = document.getElementById("tdm-grand-total-cell");
+        if (grandTotalEl) grandTotalEl.textContent = String(grandTotal);
+
+        const metricGrandEl = document.getElementById("tdm-metric-grand-total");
+        if (metricGrandEl) metricGrandEl.textContent = String(grandTotal);
+
+        const modCountEl = document.getElementById("tdm-modified-count");
+        if (modCountEl) {
+            modCountEl.textContent = `${pendingEdits.size} cell(s) modified`;
+        }
+    }
+
+    window.tdmOnCellInputChange = function (inputEl) {
+        if (!inputEl) return;
+        const examId = inputEl.getAttribute("data-exam-id") || "";
+        const colKey = inputEl.getAttribute("data-col-key") || "";
+        const origCount = Math.max(0, parseInt(inputEl.getAttribute("data-orig") || "0", 10) || 0);
+
+        const rawStr = String(inputEl.value || "").trim();
+        const parsed = rawStr === "" ? 0 : Math.max(0, Math.min(99, parseInt(rawStr, 10) || 0));
+        const editKey = `${examId}:::${colKey}`;
+        const td = inputEl.closest("td");
+
+        if (parsed !== origCount) {
+            const colObj = currentFilteredColumns.find(c => c.colKey === colKey) || null;
+            pendingEdits.set(editKey, {
+                examId,
+                colKey,
+                originalCount: origCount,
+                newCount: parsed,
+                col: colObj
+            });
+            if (td) td.classList.add("tdm-cell-modified");
+        } else {
+            pendingEdits.delete(editKey);
+            if (td) td.classList.remove("tdm-cell-modified");
+        }
+
+        recalculateLiveTotals();
+    };
+
+    window.tdmNormalizeCellInput = function (inputEl) {
+        if (!inputEl) return;
+        const parsed = Math.max(0, Math.min(99, parseInt(inputEl.value, 10) || 0));
+        inputEl.value = String(parsed);
+        window.tdmOnCellInputChange(inputEl);
+    };
+
+    window.tdmSaveDutyChanges = async function () {
+        if (pendingEdits.size === 0) {
+            isEditMode = false;
+            updateEditToolbarButtons();
+            renderMatrixTable();
+            showToast("No changes to save.", "info");
+            return;
+        }
+
+        const saveBtn = document.getElementById("tdm-save-btn");
+        const cancelBtn = document.getElementById("tdm-cancel-btn");
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Saving…`;
+        }
+        if (cancelBtn) cancelBtn.disabled = true;
+
+        const batchPatch = {};
+        const nowIso = new Date().toISOString();
+
+        pendingEdits.forEach(edit => {
+            const safeExamId = cleanKey(edit.examId);
+            const safeColKey = cleanKey(edit.colKey);
+            const col = edit.col || {};
+            batchPatch[`${safeExamId}/${safeColKey}`] = {
+                colKey: edit.colKey,
+                dutyCount: edit.newCount,
+                teacherKey: col.teacherKey || "",
+                teacherId: col.teacherId || "",
+                teacherName: col.teacherName || "",
+                subjectKey: col.subjectKey || "",
+                subjectName: col.subjectName || "",
+                updatedAt: nowIso
+            };
+        });
+
+        try {
+            // Single atomic batch update to Firebase
+            await patchJSON("cpscl_duty_matrix_overrides", batchPatch);
+
+            // Update in-memory TDM_CACHE immediately (no page reload needed)
+            const classMatrix = TDM_CACHE.classMatrixCache.get(TDM_CACHE.selectedClassKey);
+            pendingEdits.forEach(edit => {
+                const safeExamId = cleanKey(edit.examId);
+                const safeColKey = cleanKey(edit.colKey);
+                const overrideRecord = batchPatch[`${safeExamId}/${safeColKey}`];
+
+                // Update dutyOverridesByExamId cache
+                const existingOv = TDM_CACHE.dutyOverridesByExamId.get(edit.examId)
+                    || TDM_CACHE.dutyOverridesByExamId.get(safeExamId)
+                    || {};
+                existingOv[safeColKey] = overrideRecord;
+                TDM_CACHE.dutyOverridesByExamId.set(edit.examId, existingOv);
+
+                // Update cached class matrix row cell
+                if (classMatrix && Array.isArray(classMatrix.rows)) {
+                    const row = classMatrix.rows.find(r => r.examId === edit.examId);
+                    if (row) {
+                        const existingCell = row.cellsByColKey.get(edit.colKey) || {
+                            dutyCount: 0,
+                            marksSum: 0,
+                            details: []
+                        };
+                        existingCell.dutyCount = edit.newCount;
+                        existingCell.isManualOverride = true;
+                        const note = `Manual Override: ${edit.newCount} duty(ies)`;
+                        existingCell.details = existingCell.details.filter(d => !d.startsWith("Manual Override:"));
+                        existingCell.details.push(note);
+                        row.cellsByColKey.set(edit.colKey, existingCell);
+                    }
+                }
+            });
+
+            pendingEdits.clear();
+            isEditMode = false;
+            updateEditToolbarButtons();
+            window.tdmApplyFilters();
+            showToast("Duty assignments saved successfully", "success");
+        } catch (err) {
+            console.error("[CPSCL][TDM] Batch save error:", err);
+            showToast("Failed to save duty assignments: " + (err.message || "Network error"), "error");
+        } finally {
+            const liveSaveBtn = document.getElementById("tdm-save-btn");
+            const liveCancelBtn = document.getElementById("tdm-cancel-btn");
+            if (liveSaveBtn) {
+                liveSaveBtn.disabled = false;
+                liveSaveBtn.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Save Changes`;
+            }
+            if (liveCancelBtn) liveCancelBtn.disabled = false;
         }
     };
 
@@ -1472,7 +1930,7 @@
         const cols = currentFilteredColumns;
         const classLabel = getSelectedClassLabel();
 
-        // Calculate totals per subject column and per test row
+        // Calculate totals per subject column and per test row (using effective edit values when in edit mode)
         const colTotals = new Map();
         cols.forEach(c => colTotals.set(c.colKey, 0));
 
@@ -1480,8 +1938,7 @@
         const rowTotals = rows.map(row => {
             let sum = 0;
             cols.forEach(c => {
-                const cell = row.cellsByColKey.get(c.colKey);
-                const cnt = cell ? cell.dutyCount : 0;
+                const cnt = isEditMode ? getEffectiveCellCount(row, c.colKey) : ((row.cellsByColKey.get(c.colKey) || {}).dutyCount || 0);
                 sum += cnt;
                 colTotals.set(c.colKey, colTotals.get(c.colKey) + cnt);
             });
@@ -1505,7 +1962,7 @@
                 </div>
                 <div class="tdm-metric" style="border-left:4px solid #059669;">
                     <div class="tdm-metric-lbl">Grand Total Evaluated Duties</div>
-                    <div class="tdm-metric-val" style="color:#059669;">${grandTotal}</div>
+                    <div class="tdm-metric-val" id="tdm-metric-grand-total" style="color:#059669;">${grandTotal}</div>
                 </div>`;
         }
 
@@ -1514,7 +1971,7 @@
                 <div class="tdm-empty">
                     <i class="fa-solid fa-table-cells-large" style="font-size:1.6rem;opacity:.45;"></i>
                     <div style="margin-top:8px;font-weight:700;">No duty matrix records found for ${esc(classLabel)}.</div>
-                    <div style="font-size:.8rem;opacity:.75;margin-top:4px;">Select a different class, adjust filters, or click "রিফ্রেশ" to sync from Cloud.</div>
+                    <div style="font-size:.8rem;opacity:.75;margin-top:4px;">Select a different class, adjust filters, or click "Refresh" to sync from Cloud.</div>
                 </div>`;
             return;
         }
@@ -1541,12 +1998,24 @@
                 tg.columns.map((c, cIdx) => {
                     const endCls = cIdx === tg.columns.length - 1 ? " tdm-group-end" : "";
                     const cell = row.cellsByColKey.get(c.colKey);
-                    const cnt = cell ? cell.dutyCount : 0;
+                    const origCnt = cell ? cell.dutyCount : 0;
                     const tip = cell && cell.details.length
                         ? `${c.teacherName} — ${c.subjectName}: ${cell.details.join(" | ")}`
                         : `${c.teacherName} — ${c.subjectName}: No evaluated duty`;
-                    return cnt > 0
-                        ? `<td class="tdm-data-cell${endCls}" title="${esc(tip)}"><span class="tdm-count-pill">${cnt}</span></td>`
+
+                    if (isEditMode) {
+                        const editKey = `${row.examId}:::${c.colKey}`;
+                        const pending = pendingEdits.get(editKey);
+                        const effectiveCnt = pending ? pending.newCount : origCnt;
+                        const modCls = pending ? " tdm-cell-modified" : "";
+                        return `<td class="tdm-data-cell tdm-edit-cell${endCls}${modCls}" title="${esc(tip)}">
+                            <input type="number" min="0" max="99" step="1" class="tdm-duty-input" value="${effectiveCnt}" data-exam-id="${esc(row.examId)}" data-col-key="${esc(c.colKey)}" data-orig="${origCnt}" oninput="window.tdmOnCellInputChange(this)" onblur="window.tdmNormalizeCellInput(this)" onfocus="this.select()">
+                        </td>`;
+                    }
+
+                    const manualCls = cell && cell.isManualOverride ? " tdm-manual" : "";
+                    return origCnt > 0
+                        ? `<td class="tdm-data-cell${endCls}" title="${esc(tip)}"><span class="tdm-count-pill${manualCls}">${origCnt}</span></td>`
                         : `<td class="tdm-data-cell${endCls}" title="${esc(tip)}"><span class="tdm-dash">-</span></td>`;
                 }).join("")
             ).join("");
@@ -1560,7 +2029,7 @@
                     </td>
                     <td class="tdm-sticky-col-3" style="font-weight:600;color:#475569;">${esc(row.day)}</td>
                     ${cellsHtml}
-                    <td class="tdm-sticky-right">${rowTotals[idx] > 0 ? rowTotals[idx] : '<span class="tdm-dash">-</span>'}</td>
+                    <td class="tdm-sticky-right" data-row-total="${esc(row.examId)}">${rowTotals[idx] > 0 ? rowTotals[idx] : '<span class="tdm-dash">-</span>'}</td>
                 </tr>`;
         }).join("");
 
@@ -1568,20 +2037,27 @@
             tg.columns.map((c, cIdx) => {
                 const endCls = cIdx === tg.columns.length - 1 ? " tdm-group-end" : "";
                 const total = colTotals.get(c.colKey) || 0;
-                return `<td class="${endCls}">${total > 0 ? total : '<span class="tdm-dash">-</span>'}</td>`;
+                return `<td class="${endCls}" data-col-total="${esc(c.colKey)}">${total > 0 ? total : '<span class="tdm-dash">-</span>'}</td>`;
             }).join("")
         ).join("");
 
+        const editBannerHtml = isEditMode ? `
+            <div class="tdm-edit-banner">
+                <span><i class="fa-solid fa-pen-to-square"></i> <strong>Inline Edit Mode Active:</strong> Update duty counts directly in the grid. Modified cells are highlighted in yellow.</span>
+                <span id="tdm-modified-count" style="background:#fef08a;padding:3px 10px;border-radius:50px;border:1px solid #eab308;">${pendingEdits.size} cell(s) modified</span>
+            </div>` : "";
+
         container.innerHTML = `
+            ${editBannerHtml}
             <div class="tdm-table-wrap">
                 <table class="tdm-table">
                     <thead>
                         <tr>
                             <th rowspan="2" class="tdm-sticky-col-1">SL</th>
-                            <th rowspan="2" class="tdm-sticky-col-2">Exam &amp; Date</th>
+                            <th rowspan="2" class="tdm-sticky-col-2">Exam Name &amp; Date</th>
                             <th rowspan="2" class="tdm-sticky-col-3">Day</th>
                             ${teacherHeaderHtml}
-                            <th rowspan="2" class="tdm-sticky-right">Daily Total</th>
+                            <th rowspan="2" class="tdm-sticky-right">Total Duties</th>
                         </tr>
                         <tr>
                             ${subjectSubHeaderHtml}
@@ -1592,7 +2068,7 @@
                         <tr>
                             <td colspan="3" class="tdm-sticky-footer">Subject / Teacher Total</td>
                             ${footerCellsHtml}
-                            <td class="tdm-sticky-right">${grandTotal}</td>
+                            <td class="tdm-sticky-right" id="tdm-grand-total-cell">${grandTotal}</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -1635,10 +2111,13 @@
         }
 
         if (forceRefresh) {
+            isEditMode = false;
+            pendingEdits.clear();
             TDM_CACHE.loaded = false;
             TDM_CACHE.loadingPromise = null;
             TDM_CACHE.etaByExamId.clear();
             TDM_CACHE.overridesByExamId.clear();
+            TDM_CACHE.dutyOverridesByExamId.clear();
             TDM_CACHE.marksByNodeKey.clear();
             TDM_CACHE.classMatrixCache.clear();
         }
@@ -1826,10 +2305,10 @@
         <thead>
             <tr>
                 <th rowspan="2" style="width:24px;">SL</th>
-                <th rowspan="2" style="width:86px;">Exam &amp; Date</th>
+                <th rowspan="2" style="width:86px;">Exam Name &amp; Date</th>
                 <th rowspan="2" style="width:32px;">Day</th>
                 ${teacherHeaderHtml}
-                <th rowspan="2" class="total-col" style="width:44px;">Daily Total</th>
+                <th rowspan="2" class="total-col" style="width:44px;">Total Duties</th>
             </tr>
             <tr>
                 ${subjectSubHeaderHtml}
@@ -1838,7 +2317,7 @@
         <tbody>${bodyRowsHtml}</tbody>
         <tfoot>
             <tr>
-                <td colspan="3" style="text-align:right;padding-right:6px;">Subject Total</td>
+                <td colspan="3" style="text-align:right;padding-right:6px;">Subject / Teacher Total</td>
                 ${footerCellsHtml}
                 <td class="total-col">${grandTotal}</td>
             </tr>
