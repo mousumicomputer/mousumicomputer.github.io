@@ -903,7 +903,7 @@
     }
     window.silentRefreshSSC27TeacherCache = silentRefreshTeacherCache;
 
-    async function getRealStudents() {
+    async function getRealStudents(includeInactive = false) {
         let allStudents = [];
         try {
             const res = await fetch(`${FIREBASE_BASE_URL}/cpscl_students.json`);
@@ -916,6 +916,10 @@
         }
 
         return allStudents.filter(s => {
+            if (!includeInactive) {
+                const isActive = String(s.status || 'Active').toLowerCase() === 'active';
+                if (!isActive) return false;
+            }
             const cName = String(s.class_name || s.class || s['Class Name *'] || '').trim().toLowerCase();
             const bName = String(s.section_batch || s.section || s.batch || s['Section/Batch *'] || '').trim().toLowerCase();
             const isClass10 = cName.includes('10') || cName.includes('ten') || cName.includes('ssc');
@@ -2978,10 +2982,11 @@
         const exam = s27ExamRegistry.find(x => x.id === select.value);
         if (!exam) return;
         const examId = exam.id;
+        const isExamClosed = ['locked', 'closed'].includes(String(exam.status || '').trim().toLowerCase());
 
         tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:30px;"><i class="fa-solid fa-circle-notch fa-spin" style="font-size:24px; color:#059669;"></i></td></tr>`;
 
-        const students = await getRealStudents();
+        const students = await getRealStudents(isExamClosed);
         const configuredGroups = (exam.groups && exam.groups.length > 0) ? exam.groups : DEFAULT_SSC27_GROUPS;
 
         const transferSel = document.getElementById('s27TransferGroupSelect');

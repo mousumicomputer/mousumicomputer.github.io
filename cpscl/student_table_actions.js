@@ -14,20 +14,38 @@
     let entriesPerPage = 25;
     let selectedStudent = null;
     let searchQuery = '';
+    let statusFilter = 'All';
+    let localMutationVersion = 0;
 
-    // ১. ২ নম্বর ছবির হুবহু পেজিনেশন ও ফুটার সিএসএস
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function showStatusToast(msg, type = 'info') {
+        if (typeof window.showToast === 'function') {
+            window.showToast(msg, type);
+            return;
+        }
+        const toast = document.createElement('div');
+        const bg = type === 'success' ? '#15803d' : (type === 'warning' ? '#b45309' : '#1e293b');
+        toast.style.cssText = `position:fixed; bottom:24px; right:24px; z-index:100000; background:${bg}; color:#fff; padding:12px 20px; border-radius:10px; font-size:0.88rem; font-weight:700; box-shadow:0 10px 25px rgba(0,0,0,0.2);`;
+        toast.innerText = msg;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3500);
+    }
+
+    // 1. Pagination, table, and status pill styles
     function injectPaginationStyles() {
         if (document.getElementById('cpscl-pagination-styles')) return;
         const style = document.createElement('style');
         style.id = 'cpscl-pagination-styles';
         style.innerHTML = `
-            /* ডাস্টবিন বাটন আড়াল করা */
-            .stu-table th:last-child,
-            .stu-table td:last-child {
-                display: none !important;
-            }
-
-            /* টেবিল হেডার */
+            /* Table Header */
             .stu-table th {
                 background: #ffffff !important;
                 color: #8c98a4 !important;
@@ -40,7 +58,7 @@
                 user-select: none;
             }
 
-            /* টেবিল ডেটা ফন্ট ও ডার্ক টেক্সট (১ নম্বর ছবির মতো) */
+            /* Table Body Cells */
             .stu-table tbody td {
                 color: #334155 !important;
                 font-size: 0.87rem !important;
@@ -56,23 +74,56 @@
                 text-decoration: none !important;
             }
 
-            /* জেব্রা স্ট্রাইপ */
+            /* Interactive Status Pill */
+            .erp-status-pill {
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                gap: 6px !important;
+                padding: 4px 12px !important;
+                border-radius: 9999px !important;
+                font-size: 0.76rem !important;
+                font-weight: 700 !important;
+                cursor: pointer !important;
+                transition: all 0.15s ease !important;
+                line-height: 1.3 !important;
+            }
+            .erp-status-active {
+                background: #dcfce7 !important;
+                color: #15803d !important;
+                border: 1px solid #bbf7d0 !important;
+            }
+            .erp-status-active:hover {
+                background: #bbf7d0 !important;
+                border-color: #86efac !important;
+            }
+            .erp-status-inactive {
+                background: #fef2f2 !important;
+                color: #b91c1c !important;
+                border: 1px solid #fecaca !important;
+            }
+            .erp-status-inactive:hover {
+                background: #fee2e2 !important;
+                border-color: #fca5a5 !important;
+            }
+
+            /* Zebra Striping */
             .stu-table tbody tr:nth-child(even) { background-color: #f8fafc !important; }
             .stu-table tbody tr:nth-child(odd) { background-color: #ffffff !important; }
             .stu-table tbody tr:hover { background-color: #f1f5f9 !important; }
 
-            /* ৩ নম্বর ছবির সলিড ব্লু সিলেকশন */
+            /* Row Selection Highlight */
             .stu-table tbody tr.erp-row-selected,
             .stu-table tbody tr.erp-row-selected:nth-child(even),
             .stu-table tbody tr.erp-row-selected:nth-child(odd) {
                 background-color: #3b82f6 !important;
             }
             .stu-table tbody tr.erp-row-selected td,
-            .stu-table tbody tr.erp-row-selected td * {
+            .stu-table tbody tr.erp-row-selected td *:not(.erp-status-pill) {
                 color: #ffffff !important;
             }
 
-            /* ২ নম্বর ছবির মতো দৃশ্যমান ফুটার বার */
+            /* Visible Footer Bar */
             .erp-table-footer-bar {
                 display: flex !important;
                 justify-content: space-between !important;
@@ -150,11 +201,62 @@
                 background-color: #fef2f2 !important;
                 border-color: #ef4444 !important;
             }
+
+            /* Status Confirmation Modal */
+            .erp-status-modal-overlay {
+                position: fixed;
+                inset: 0;
+                background: rgba(15, 23, 42, 0.55);
+                backdrop-filter: blur(3px);
+                z-index: 99999;
+                display: none;
+                align-items: center;
+                justify-content: center;
+                padding: 16px;
+            }
+            .erp-status-modal-card {
+                background: #ffffff;
+                border-radius: 14px;
+                width: 100%;
+                max-width: 460px;
+                box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+                overflow: hidden;
+                border: 1px solid #e2e8f0;
+            }
+            .erp-status-modal-head {
+                background: #f8fafc;
+                padding: 14px 20px;
+                border-bottom: 1px solid #e2e8f0;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+            .erp-status-modal-head h3 {
+                margin: 0;
+                font-size: 1rem;
+                font-weight: 800;
+                color: #0f172a;
+            }
+            .erp-status-modal-body {
+                padding: 20px;
+                font-size: 0.92rem;
+                line-height: 1.55;
+                color: #334155;
+                font-weight: 500;
+            }
+            .erp-status-modal-foot {
+                padding: 12px 20px;
+                background: #f8fafc;
+                border-top: 1px solid #e2e8f0;
+                display: flex;
+                justify-content: flex-end;
+                gap: 10px;
+            }
         `;
         document.head.appendChild(style);
     }
 
-    // ২. পেজিনেশন ফুটারকে স্টুডেন্ট কার্ডের ভেতরে সঠিকভাবে যুক্ত করা
+    // 2. Inject pagination footer inside student main card
     function ensurePaginationFooterInjected() {
         const studentView = document.getElementById('trust-cpscl-main-view');
         if (!studentView) return;
@@ -181,12 +283,11 @@
             `;
             mainCard.appendChild(footer);
         } else {
-            // নিশ্চিত করা যে ফুটার কার্ডের একেবারে নিচে আছে
             mainCard.appendChild(footer);
         }
     }
 
-    // ৩. পেজিনেশন বাটন রেন্ডার ইঞ্জিন (« < 1 2 3 > »)
+    // 3. Pagination buttons renderer
     function renderPaginationControls(totalItems) {
         const container = document.getElementById('erpPaginationBtnContainer');
         if (!container) return;
@@ -221,7 +322,7 @@
         container.innerHTML = btnsHtml;
     }
 
-    // ৪. উপরের আসল হিসাব আপডেট (Showing 1 to 25 of 81 entries)
+    // 4. Update header counter text
     function updateHeaderCounterText(totalItems) {
         const headerDiv = document.querySelector('#trust-cpscl-main-view .stu-table-header div:first-child');
         if (!headerDiv) return;
@@ -229,26 +330,56 @@
         let start = totalItems === 0 ? 0 : (currentPage - 1) * entriesPerPage + 1;
         let end = Math.min(currentPage * entriesPerPage, totalItems);
 
-        let selectionHtml = selectedStudent 
-            ? `<span style="margin-left:14px; color:#64748b; font-weight:500;">1 row selected</span>` 
+        let selectionHtml = selectedStudent
+            ? `<span style="margin-left:14px; color:#64748b; font-weight:500;">1 row selected</span>`
             : '';
 
         headerDiv.innerHTML = `Showing ${start} to ${end} of ${totalItems} entries ${selectionHtml}`;
     }
 
-    // ৫. পৃষ্ঠায় শিক্ষার্থী তালিকা পেইন্ট করা
-    window.renderPaginatedStudentsTable = function () {
-        const tbody = document.querySelector('#trust-cpscl-main-view .stu-table tbody');
-        if (!tbody) return;
+    function ensureStatusFilterDropdownOptions() {
+        const typeSelect = document.getElementById('dyn_type');
+        if (!typeSelect) return;
 
-        let filtered = allStudentsData.filter(s => {
+        const desired = [
+            { value: 'All', label: 'All' },
+            { value: 'Active', label: 'Active' },
+            { value: 'Inactive', label: 'Inactive' },
+            { value: 'TC', label: 'TC' }
+        ];
+
+        const currentOpts = Array.from(typeSelect.options).map(o => o.value);
+        const needsRebuild = desired.some(d => !currentOpts.includes(d.value)) || currentOpts.includes('');
+        if (needsRebuild) {
+            typeSelect.innerHTML = desired
+                .map(d => `<option value="${d.value}">${d.label}</option>`)
+                .join('');
+        }
+        typeSelect.value = statusFilter || 'All';
+    }
+
+    function getFilteredStudents() {
+        return allStudentsData.filter(s => {
+            const stLower = String(s.status || 'Active').trim().toLowerCase();
+            if (statusFilter === 'Active' && stLower !== 'active') return false;
+            if ((statusFilter === 'Inactive' || statusFilter === 'TC') && stLower === 'active') return false;
+
             if (!searchQuery) return true;
             const q = searchQuery.toLowerCase();
             return (s.student_name && s.student_name.toLowerCase().includes(q)) ||
                    (s.std_id && String(s.std_id).toLowerCase().includes(q)) ||
                    (s.roll_no && String(s.roll_no).toLowerCase().includes(q));
         });
+    }
 
+    // 5. Render paginated student table
+    window.renderPaginatedStudentsTable = function () {
+        const tbody = document.querySelector('#trust-cpscl-main-view .stu-table tbody');
+        if (!tbody) return;
+
+        ensureStatusFilterDropdownOptions();
+
+        const filtered = getFilteredStudents();
         const totalItems = filtered.length;
         ensurePaginationFooterInjected();
         renderPaginationControls(totalItems);
@@ -256,22 +387,24 @@
 
         tbody.innerHTML = '';
 
+        const masterCfg = typeof window.getCPSCLMasterConfig === 'function' ? window.getCPSCLMasterConfig() : {};
+        const activeCols = (masterCfg.tableColumns || []).filter(c => c.enabled);
+        const colSpan = activeCols.length || 7;
+
         if (totalItems === 0) {
-            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:35px; color:#94a3b8;">No student records found in database.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="${colSpan}" style="text-align:center; padding:35px; color:#94a3b8;">No student records found matching the current filter.</td></tr>`;
             return;
         }
 
         const startIndex = (currentPage - 1) * entriesPerPage;
         const pageStudents = filtered.slice(startIndex, startIndex + entriesPerPage);
 
-        const masterCfg = typeof window.getCPSCLMasterConfig === 'function' ? window.getCPSCLMasterConfig() : {};
-        const activeCols = (masterCfg.tableColumns || []).filter(c => c.enabled);
-
         pageStudents.forEach((s, idx) => {
+            const targetKey = String(s._fbKey || s.id || s.std_id || '').trim();
             const tr = document.createElement('tr');
-            tr.dataset.studentId = s.id || s.std_id;
+            tr.dataset.studentId = targetKey;
 
-            if (selectedStudent && (selectedStudent.key === s.id || selectedStudent.key === s.std_id)) {
+            if (selectedStudent && (selectedStudent.cloudKey === targetKey || selectedStudent.key === targetKey)) {
                 tr.classList.add('erp-row-selected');
             }
 
@@ -279,29 +412,33 @@
             activeCols.forEach(col => {
                 let val = '-';
                 if (col.id === 'col_serial') val = (startIndex + idx + 1);
-                else if (col.id === 'col_stdid') val = `<strong>${s.std_id || s.id}</strong>`;
-                else if (col.id === 'col_name') val = `${s.student_name || '-'}`;
-                else if (col.id === 'col_roll') val = s.roll_no || '-';
-                else if (col.id === 'col_father') val = s.father_name || '-';
-                else if (col.id === 'col_mother') val = s.mother_name || '-';
-                else if (col.id === 'col_status') val = `<span style="color:#15803d; font-weight:700; font-size:0.8rem;">Active</span>`;
-                else val = s[col.id] || '-';
+                else if (col.id === 'col_stdid') val = `<strong>${escapeHtml(s.std_id || s.id || targetKey)}</strong>`;
+                else if (col.id === 'col_name') val = `${escapeHtml(s.student_name || '-')}`;
+                else if (col.id === 'col_roll') val = escapeHtml(s.roll_no || '-');
+                else if (col.id === 'col_father') val = escapeHtml(s.father_name || '-');
+                else if (col.id === 'col_mother') val = escapeHtml(s.mother_name || '-');
+                else if (col.id === 'col_status') {
+                    const rawStatus = String(s.status || 'Active').trim();
+                    const isActive = rawStatus.toLowerCase() === 'active';
+                    const badgeLabel = isActive ? 'Active' : 'Inactive';
+                    const badgeClass = isActive ? 'erp-status-active' : 'erp-status-inactive';
+                    const badgeTitle = isActive
+                        ? 'Click to deactivate student'
+                        : `Status: ${rawStatus}. Click to reactivate student`;
+                    val = `<button type="button" class="erp-status-pill ${badgeClass}" data-action="toggle-status" data-fb-key="${escapeHtml(targetKey)}" title="${escapeHtml(badgeTitle)}">${badgeLabel}</button>`;
+                } else {
+                    val = escapeHtml(s[col.id] || '-');
+                }
 
                 colsHtml += `<td>${val}</td>`;
             });
-
-            colsHtml += `
-                <td style="display:none;">
-                    <button onclick="confirmSuperAdminDeleteStudent('${s.id}')"></button>
-                </td>
-            `;
 
             tr.innerHTML = colsHtml;
             tbody.appendChild(tr);
         });
     };
 
-    // ৬. পেজ পরিবর্তন ও পেজ সাইজ নির্বাচন
+    // 6. Pagination navigation & page size handlers
     window.goToCPSCLPage = function (pageNum) {
         currentPage = pageNum;
         window.renderPaginatedStudentsTable();
@@ -315,7 +452,7 @@
         window.renderPaginatedStudentsTable();
     };
 
-    // ৭. সিঙ্গেল রো সিলেকশন
+    // 7. Single-row selection (ignores buttons, inputs, selects)
     function bindTableRowClickEvents() {
         document.addEventListener('click', (e) => {
             const tr = e.target.closest('#trust-cpscl-main-view .stu-table tbody tr');
@@ -343,11 +480,11 @@
                 };
             }
 
-            updateHeaderCounterText(allStudentsData.length);
+            updateHeaderCounterText(getFilteredStudents().length);
         });
     }
 
-    // ৮. লাইভ সার্চ ফিল্টার
+    // 8. Live search & Student Type (#dyn_type) filter
     function bindLiveSearchInput() {
         document.addEventListener('input', (e) => {
             if (e.target.classList.contains('stu-search-input')) {
@@ -356,9 +493,127 @@
                 window.renderPaginatedStudentsTable();
             }
         });
+
+        document.addEventListener('change', (e) => {
+            if (e.target && e.target.id === 'dyn_type') {
+                statusFilter = e.target.value || 'All';
+                currentPage = 1;
+                selectedStudent = null;
+                window.renderPaginatedStudentsTable();
+            }
+        });
     }
 
-    // ৯. ক্লাউড ও ক্যাশ থেকে লাইভ ডেটা সিঙ্ক
+    // 8b. Interactive status toggle confirmation modal & Firebase leaf write
+    function ensureStatusConfirmModal() {
+        let modal = document.getElementById('cpsclStatusConfirmModal');
+        if (modal) return modal;
+
+        modal = document.createElement('div');
+        modal.id = 'cpsclStatusConfirmModal';
+        modal.className = 'erp-status-modal-overlay';
+        modal.innerHTML = `
+            <div class="erp-status-modal-card" role="dialog" aria-modal="true" aria-labelledby="cpsclStatusModalTitle">
+                <div class="erp-status-modal-head">
+                    <h3 id="cpsclStatusModalTitle">Confirm Student Status Change</h3>
+                    <button type="button" id="cpsclStatusModalCloseBtn" style="border:none; background:transparent; font-size:1.1rem; cursor:pointer; color:#64748b;">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <div class="erp-status-modal-body" id="cpsclStatusModalMessage"></div>
+                <div class="erp-status-modal-foot">
+                    <button type="button" id="cpsclStatusModalCancelBtn" style="padding:8px 16px; border:1px solid #cbd5e1; background:#fff; border-radius:8px; font-weight:700; cursor:pointer; color:#475569;">
+                        Cancel
+                    </button>
+                    <button type="button" id="cpsclStatusModalConfirmBtn" style="padding:8px 18px; border:none; background:#2563eb; color:#fff; border-radius:8px; font-weight:700; cursor:pointer;">
+                        Confirm
+                    </button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        const closeModal = () => { modal.style.display = 'none'; };
+        modal.querySelector('#cpsclStatusModalCloseBtn').onclick = closeModal;
+        modal.querySelector('#cpsclStatusModalCancelBtn').onclick = closeModal;
+        modal.addEventListener('click', (ev) => {
+            if (ev.target === modal) closeModal();
+        });
+
+        return modal;
+    }
+
+    function openStatusConfirmDialog(message, onConfirm) {
+        const modal = ensureStatusConfirmModal();
+        const msgEl = modal.querySelector('#cpsclStatusModalMessage');
+        const confirmBtn = modal.querySelector('#cpsclStatusModalConfirmBtn');
+
+        msgEl.textContent = message;
+        confirmBtn.disabled = false;
+        confirmBtn.innerText = 'Confirm';
+
+        confirmBtn.onclick = async () => {
+            confirmBtn.disabled = true;
+            confirmBtn.innerText = 'Updating...';
+            try {
+                await onConfirm();
+                modal.style.display = 'none';
+            } catch (err) {
+                confirmBtn.disabled = false;
+                confirmBtn.innerText = 'Confirm';
+                showStatusToast('Failed to update status: ' + (err.message || err), 'error');
+            }
+        };
+
+        modal.style.display = 'flex';
+    }
+
+    function bindStatusToggleAction() {
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-action="toggle-status"]');
+            if (!btn) return;
+            e.preventDefault();
+            e.stopPropagation();
+
+            const targetKey = btn.dataset.fbKey;
+            if (!targetKey) return;
+
+            const student = allStudentsData.find(s => String(s._fbKey || s.id || s.std_id || '').trim() === targetKey);
+            if (!student) return;
+
+            const currentStatus = String(student.status || 'Active').trim();
+            const isCurrentlyActive = currentStatus.toLowerCase() === 'active';
+            const nextStatus = isCurrentlyActive ? 'Inactive' : 'Active';
+            const studentName = student.student_name || student.name || 'Student';
+            const displayId = student.std_id || student.id || targetKey;
+
+            const confirmMsg = `Change status of ${studentName} (ID: ${displayId}) to ${nextStatus}? Inactive students will be excluded from new exams, progress cards, and live tabulation.`;
+
+            openStatusConfirmDialog(confirmMsg, async () => {
+                const nowIso = new Date().toISOString();
+                localMutationVersion++;
+                if (typeof window.writeToFirebase === 'function') {
+                    await window.writeToFirebase(`cpscl_students/${targetKey}/status`, nextStatus);
+                    await window.writeToFirebase(`cpscl_students/${targetKey}/updatedAt`, nowIso);
+                }
+
+                const matchIdx = allStudentsData.findIndex(s => String(s._fbKey || s.id || s.std_id || '').trim() === targetKey);
+                if (matchIdx !== -1) {
+                    allStudentsData[matchIdx].status = nextStatus;
+                    allStudentsData[matchIdx].updatedAt = nowIso;
+                } else {
+                    student.status = nextStatus;
+                    student.updatedAt = nowIso;
+                }
+                localStorage.setItem('cpscl_students_cache', JSON.stringify(allStudentsData));
+
+                window.renderPaginatedStudentsTable();
+                showStatusToast(`${studentName} (ID: ${displayId}) marked as ${nextStatus}.`, isCurrentlyActive ? 'warning' : 'success');
+            });
+        });
+    }
+
+    // 9. Live sync from Firebase RTDB and localStorage cache
     function syncStudentsFromCloudAndCache() {
         const localCache = JSON.parse(localStorage.getItem('cpscl_students_cache') || '[]');
         if (localCache.length > 0) {
@@ -368,20 +623,25 @@
 
         if (window.getDatabase && window.ref && window.get) {
             try {
+                const versionAtFetchStart = localMutationVersion;
                 const db = window.getDatabase();
                 const stuRef = window.ref(db, 'cpscl_students');
                 window.get(stuRef).then((snapshot) => {
+                    if (versionAtFetchStart !== localMutationVersion) return;
                     if (snapshot.exists()) {
-                        allStudentsData = Object.values(snapshot.val());
+                        const rawVal = snapshot.val();
+                        allStudentsData = Array.isArray(rawVal)
+                            ? rawVal.map((rec, idx) => (rec && typeof rec === 'object' ? { ...rec, _fbKey: String(idx) } : null)).filter(Boolean)
+                            : Object.entries(rawVal).map(([fbKey, rec]) => (rec && typeof rec === 'object' ? { ...rec, _fbKey: fbKey } : null)).filter(Boolean);
                         localStorage.setItem('cpscl_students_cache', JSON.stringify(allStudentsData));
                         window.renderPaginatedStudentsTable();
                     }
                 }).catch(err => console.warn("Cloud student sync:", err));
-            } catch(e) {}
+            } catch (e) {}
         }
     }
 
-    // ১০. টুলবার Delete বাটন অ্যাকশন
+    // 10. Toolbar Delete button action
     function bindToolbarDeleteAction() {
         document.addEventListener('click', (e) => {
             const btn = e.target.closest('.btn-tool');
@@ -447,6 +707,7 @@
         injectPaginationStyles();
         bindTableRowClickEvents();
         bindLiveSearchInput();
+        bindStatusToggleAction();
         bindToolbarDeleteAction();
 
         syncStudentsFromCloudAndCache();

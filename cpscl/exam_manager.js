@@ -684,8 +684,8 @@
         }
     }
 
-    // ৯. স্টুডেন্ট রিডার
-    async function getRealStudentsForClass(targetClass) {
+    // 9. Student Reader (supports optional historical includeInactive flag)
+    async function getRealStudentsForClass(targetClass, includeInactive = false) {
         let allStudents = [];
 
         if (typeof window.getDatabase === 'function' && typeof window.ref === 'function' && typeof window.get === 'function') {
@@ -694,7 +694,9 @@
                 const snap = await window.get(window.ref(mDb, 'cpscl_students'));
                 if (snap.exists()) {
                     const data = snap.val();
-                    allStudents = Array.isArray(data) ? data : Object.values(data);
+                    allStudents = Array.isArray(data)
+                        ? data.map((rec, idx) => (rec && typeof rec === 'object' ? { ...rec, _fbKey: String(idx) } : null)).filter(Boolean)
+                        : Object.entries(data).map(([fbKey, rec]) => (rec && typeof rec === 'object' ? { ...rec, _fbKey: fbKey } : null)).filter(Boolean);
                 }
             } catch(e) {}
         }
@@ -706,7 +708,9 @@
                     const snap = await db.ref('cpscl_students').once('value');
                     if (snap.exists()) {
                         const data = snap.val();
-                        allStudents = Array.isArray(data) ? data : Object.values(data);
+                        allStudents = Array.isArray(data)
+                            ? data.map((rec, idx) => (rec && typeof rec === 'object' ? { ...rec, _fbKey: String(idx) } : null)).filter(Boolean)
+                            : Object.entries(data).map(([fbKey, rec]) => (rec && typeof rec === 'object' ? { ...rec, _fbKey: fbKey } : null)).filter(Boolean);
                     }
                 } catch(e) {}
             }
@@ -725,10 +729,14 @@
             } catch(e) {}
         }
 
-        if (!targetClass) return allStudents;
+        const statusFiltered = includeInactive
+            ? allStudents
+            : allStudents.filter(s => String(s.status || 'Active').toLowerCase() === 'active');
+
+        if (!targetClass) return statusFiltered;
 
         const targetClean = String(targetClass).trim().toLowerCase();
-        return allStudents.filter(s => {
+        return statusFiltered.filter(s => {
             const cName = String(s.class_name || s.class || '').trim().toLowerCase();
             return cName === targetClean || cName.includes(targetClean) || targetClean.includes(cName);
         });
@@ -877,7 +885,8 @@
 
         if (!targetExam || !sourceExam) return;
 
-        let students = await getRealStudentsForClass(targetExam.class);
+        const isTargetClosed = ['locked', 'closed'].includes(String(targetExam.status || '').trim().toLowerCase());
+        let students = await getRealStudentsForClass(targetExam.class, isTargetClosed);
         if (students.length === 0) {
             alert("No students found for this class!");
             return;
@@ -974,7 +983,8 @@
             tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:35px;"><i class="fa-solid fa-circle-notch fa-spin" style="font-size:26px; color:#2563eb;"></i></td></tr>`;
         }
 
-        let rawStudents = await getRealStudentsForClass(exam.class);
+        const isExamClosed = ['locked', 'closed'].includes(String(exam.status || '').trim().toLowerCase());
+        let rawStudents = await getRealStudentsForClass(exam.class, isExamClosed);
         let savedMeritOrder = (manualGroupOverrides && manualGroupOverrides[exam.id + '_merit_order']) ? manualGroupOverrides[exam.id + '_merit_order'] : [];
 
         if (exam.name && (exam.name.includes("Model Test-7") || exam.name.includes("Model Test-07") || exam.name.includes("Model Test 7"))) {

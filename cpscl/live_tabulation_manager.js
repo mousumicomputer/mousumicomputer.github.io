@@ -696,22 +696,27 @@
         const subjects = exam.subjects || {};
         const subjectKeys = Object.keys(subjects);
 
-        // শিক্ষার্থীদের লোড করা (In-Memory + Cloud Sync)
-        let allStudents = memoryStudentsCache;
-        if (!allStudents || allStudents.length === 0) {
+        // Load students (always prefer fresh localStorage cache so status toggles reflect immediately)
+        let allStudents = [];
+        try {
             allStudents = JSON.parse(localStorage.getItem('cpscl_students_cache') || '[]');
-            if (allStudents.length === 0 && window.getDatabase && window.ref && window.get) {
-                try {
-                    const snap = await window.get(window.ref(window.getDatabase(), 'cpscl_students'));
-                    if (snap.exists()) {
-                        const data = snap.val();
-                        allStudents = Array.isArray(data) ? data : Object.values(data);
-                        localStorage.setItem('cpscl_students_cache', JSON.stringify(allStudents));
-                    }
-                } catch(e){}
-            }
-            memoryStudentsCache = allStudents;
+        } catch(e) { allStudents = []; }
+        if ((!allStudents || allStudents.length === 0) && memoryStudentsCache && memoryStudentsCache.length > 0) {
+            allStudents = memoryStudentsCache;
         }
+        if ((!allStudents || allStudents.length === 0) && window.getDatabase && window.ref && window.get) {
+            try {
+                const snap = await window.get(window.ref(window.getDatabase(), 'cpscl_students'));
+                if (snap.exists()) {
+                    const data = snap.val();
+                    allStudents = Array.isArray(data)
+                        ? data.map((rec, idx) => (rec && typeof rec === 'object' ? { ...rec, _fbKey: String(idx) } : null)).filter(Boolean)
+                        : Object.entries(data).map(([fbKey, rec]) => (rec && typeof rec === 'object' ? { ...rec, _fbKey: fbKey } : null)).filter(Boolean);
+                    localStorage.setItem('cpscl_students_cache', JSON.stringify(allStudents));
+                }
+            } catch(e){}
+        }
+        memoryStudentsCache = allStudents;
 
         let overrides = memoryOverridesCache;
         if (!overrides) {
@@ -728,8 +733,15 @@
             memoryOverridesCache = overrides || {};
         }
 
-        // ক্লাস অনুযায়ী ফিল্টার
+        // Filter by class, and exclude inactive students for live/active exams (preserve historical closed exams)
+        const examStatusLower = String(exam.status || '').trim().toLowerCase();
+        const isClosedExam = (examStatusLower === 'closed' || examStatusLower === 'locked');
+
         let targetStudents = (allStudents || []).filter(s => {
+            if (!isClosedExam) {
+                const isActive = String(s.status || 'Active').toLowerCase() === 'active';
+                if (!isActive) return false;
+            }
             const cName = String(s.class_name || s.class || '').trim().toLowerCase();
             const examC = String(exam.class).trim().toLowerCase();
             return cName === examC || cName.includes(examC) || examC.includes(cName);

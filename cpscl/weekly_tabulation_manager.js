@@ -732,8 +732,17 @@
                 } catch(e){}
             }
 
-            // Filter students strictly by selected examination's target class
+            // Filter students strictly by selected examination's target class and active status (preserve closed historical reports)
+            const allSelectedExamsClosed = selectedExams.every(ex => {
+                const st = String(ex.status || '').trim().toLowerCase();
+                return st === 'closed' || st === 'locked';
+            });
+
             let classStudents = allStudents.filter(s => {
+                if (!allSelectedExamsClosed) {
+                    const isActive = String(s.status || 'Active').toLowerCase() === 'active';
+                    if (!isActive) return false;
+                }
                 if (isSSC10) {
                     const cName = String(s.class_name || s.class || s['Class Name *'] || '').trim().toLowerCase();
                     const bName = String(s.section || s.section_batch || s['Section/Batch *'] || '').trim().toLowerCase();
@@ -960,7 +969,13 @@
 
                         for (const sub of slot.subjects) {
                             const sMap = examMarksStore[exId]?.[sub] || {};
-                            const val = extractStudentScore(sMap[sId]);
+                            let val = extractStudentScore(sMap[sId]);
+                            
+                            // Apply Daily Test cap if applicable
+                            if (val !== null && meta.exam.name.toUpperCase().includes('DAILY TEST')) {
+                                val = Math.min(parseFloat(val), 20);
+                            }
+
                             if (val !== null) {
                                 score = val;
                                 satSubName = sub;
@@ -972,7 +987,11 @@
 
                         if (score !== null) {
                             testTotal += score;
-                            const subFullMark = Number(meta.exam.subjects?.[satSubName]) || slot.fullMark || (isCls8 ? 30 : 20);
+                            // Ensure the full mark is also capped to 20 for Daily Test for percentage accuracy
+                            let subFullMark = Number(meta.exam.subjects?.[satSubName]) || slot.fullMark || (isCls8 ? 30 : 20);
+                            if (meta.exam.name.toUpperCase().includes('DAILY TEST')) {
+                                subFullMark = Math.min(subFullMark, 20);
+                            }
                             examSatMax += subFullMark;
                         }
                     });
@@ -1171,6 +1190,32 @@
             return;
         }
 
+        // Enforce active-only candidates when promoting into an ongoing/active target exam
+        const isTargetClosed = ['closed', 'locked'].includes(String(targetExam.status || '').trim().toLowerCase());
+        let promoMeritList = lastGeneratedWeeklyMeritList;
+        if (!isTargetClosed) {
+            try {
+                const cachedStudents = JSON.parse(localStorage.getItem('cpscl_students_cache') || '[]');
+                if (cachedStudents.length > 0) {
+                    const activeIdSet = new Set(
+                        cachedStudents
+                            .filter(s => String(s.status || 'Active').toLowerCase() === 'active')
+                            .map(s => String(s.std_id || s.student_id || s.id || s['Student ID *'] || '').trim())
+                            .filter(Boolean)
+                    );
+                    const inactiveIdSet = new Set(
+                        cachedStudents
+                            .filter(s => String(s.status || 'Active').toLowerCase() !== 'active')
+                            .map(s => String(s.std_id || s.student_id || s.id || s['Student ID *'] || '').trim())
+                            .filter(Boolean)
+                    );
+                    promoMeritList = lastGeneratedWeeklyMeritList.filter(st =>
+                        activeIdSet.has(st.id) || !inactiveIdSet.has(st.id)
+                    );
+                }
+            } catch (e) {}
+        }
+
         let manualGroupOverrides = {};
         try {
             const local = localStorage.getItem('cpscl_exam_group_overrides');
@@ -1199,14 +1244,14 @@
         }
 
         if (isClass8Exam(targetExam)) {
-            // === CLASS 8 LEGACY WORKFLOW (100% UNCHANGED) ===
-            const confirmMsg = `Are you sure?\n\nApply this Cumulative Merit Ranking to '${targetExam.name}'?\n• Merit 1 to 40 ➔ Group A\n• Merit 41 to ${lastGeneratedWeeklyMeritList.length} ➔ Group B\n\nThis will lock the groups for ${targetExam.name}.`;
+            // === CLASS 8 LEGACY WORKFLOW ===
+            const confirmMsg = `Are you sure?\n\nApply this Cumulative Merit Ranking to '${targetExam.name}'?\n• Merit 1 to 40 ➔ Group A\n• Merit 41 to ${promoMeritList.length} ➔ Group B\n\nThis will lock the groups for ${targetExam.name}.`;
             if (!confirm(confirmMsg)) return;
 
             const meritOrderedIds = [];
-            lastGeneratedWeeklyMeritList.forEach((st, idx) => {
+            promoMeritList.forEach((st, idx) => {
                 const sId = st.id;
-                const rank = st.rank || (idx + 1);
+                const rank = idx + 1;
                 const assignedGroup = (rank <= 40) ? "Group A" : "Group B";
                 manualGroupOverrides[targetExamId][sId] = assignedGroup;
                 meritOrderedIds.push(sId);
@@ -1225,9 +1270,9 @@
                 `This will lock the promoted groups and within-group seating for next Sunday's test.`;
             if (!confirm(confirmMsg)) return;
 
-            const sci = lastGeneratedWeeklyMeritList.filter(s => s.track === 'science');
-            const hum = lastGeneratedWeeklyMeritList.filter(s => s.track === 'humanities');
-            const bus = lastGeneratedWeeklyMeritList.filter(s => s.track === 'business');
+            const sci = promoMeritList.filter(s => s.track === 'science');
+            const hum = promoMeritList.filter(s => s.track === 'humanities');
+            const bus = promoMeritList.filter(s => s.track === 'business');
 
             const meritOrderedIds = [];
 

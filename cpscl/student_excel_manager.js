@@ -760,25 +760,30 @@
         }
 
         // ক্লাউড ডেটাবেস প্রস্তুত হওয়া মাত্রই লাইভ ফেচ
-        if (window.getDatabase && window.ref && window.get) {
-            try {
-                const db = window.getDatabase();
-                const stuRef = window.ref(db, 'cpscl_students');
-                window.get(stuRef).then((snapshot) => {
-                    if (snapshot.exists()) {
-                        const cloudStudents = Object.values(snapshot.val());
-                        localStorage.setItem('cpscl_students_cache', JSON.stringify(cloudStudents));
-                        paintRealStudentsToTable(cloudStudents);
-                    }
-                }).catch(e => console.warn("Live cloud sync retry:", e));
-            } catch(e) {}
+            if (window.getDatabase && window.ref && window.get) {
+                try {
+                    const db = window.getDatabase();
+                    const stuRef = window.ref(db, 'cpscl_students');
+                    window.get(stuRef).then((snapshot) => {
+                        if (snapshot.exists()) {
+                            const rawVal = snapshot.val();
+                            const cloudStudents = Array.isArray(rawVal)
+                                ? rawVal.map((rec, idx) => (rec && typeof rec === 'object' ? { ...rec, _fbKey: String(idx) } : null)).filter(Boolean)
+                                : Object.entries(rawVal).map(([fbKey, rec]) => (rec && typeof rec === 'object' ? { ...rec, _fbKey: fbKey } : null)).filter(Boolean);
+                            localStorage.setItem('cpscl_students_cache', JSON.stringify(cloudStudents));
+                            paintRealStudentsToTable(cloudStudents);
+                        }
+                    }).catch(e => console.warn("Live cloud sync retry:", e));
+                } catch(e) {}
+            }
         }
-    }
 
-    // ডামি RIDOWANUZZAMAN সরিয়ে আপনার আসল ছাত্রকে টেবিলে পেইন্ট করা
-    function paintRealStudentsToTable(studentsList) {
-        const tbody = document.querySelector('.stu-table tbody');
-        if (!tbody || !studentsList || studentsList.length === 0) return;
+        function paintRealStudentsToTable(studentsList) {
+            if (typeof window.renderPaginatedStudentsTable === 'function') {
+                return;
+            }
+            const tbody = document.querySelector('.stu-table tbody');
+            if (!tbody || !studentsList || studentsList.length === 0) return;
 
         // যদি এখনও ডামি ছাত্র বসে থাকে, তবে সাথে সাথে ক্লিয়ার করে আসল ছাত্র বসানো
         const masterCfg = typeof window.getCPSCLMasterConfig === 'function' ? window.getCPSCLMasterConfig() : {};
