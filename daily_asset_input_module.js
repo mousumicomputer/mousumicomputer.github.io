@@ -1234,6 +1234,7 @@
         const txs = Array.isArray(window.customerTransactions) ? window.customerTransactions : [];
         let totalPelam = 0, totalDilam = 0;
         txs.forEach(t => {
+            if (t.isBackdated === true || t.isBackdated === 'true') return;
             const tDate = String(t.date || '');
             if (tDate >= fromDate && tDate <= toDate) {
                 totalPelam += parseFloat(t.credit) || 0;
