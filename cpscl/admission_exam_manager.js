@@ -284,6 +284,9 @@
                     <button type="button" class="adm-tab-btn" id="admTabBtn6" onclick="window.switchAdmissionTab('tab6')">
                         <i class="fa-solid fa-signature"></i> 6. Settings &amp; Signatures
                     </button>
+                    <button type="button" class="adm-tab-btn" id="admTabBtn7" onclick="window.switchAdmissionTab('tab7')">
+                        <i class="fa-solid fa-lock"></i> 7. Exam &amp; Class Lock Station
+                    </button>
                 </div>
 
                 <!-- TAB 1: UPLOAD & DIRECTORY -->
@@ -562,6 +565,53 @@
                                 </button>
                             </div>
                             <div id="admSignaturesListContainer" style="display:flex; flex-direction:column; gap:10px;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 7: EXAM & CLASS-WISE LOCK STATION -->
+                <div class="adm-tab-content" id="admTabContent7">
+                    <!-- Master Exam Lock Card -->
+                    <div class="adm-card" style="border: 2px solid #cbd5e1; background:#ffffff;">
+                        <div class="adm-card-title">
+                            <div>
+                                <span><i class="fa-solid fa-shield-halved" style="color:#dc2626;"></i> Master Exam Lock Control</span>
+                                <div style="font-size:0.8rem; color:#64748b; font-weight:600; margin-top:3px;">
+                                    Emergency / Finalize: Lock or unlock the entire admission evaluation in one click
+                                </div>
+                            </div>
+                            <div id="admMasterLockBtnContainer"></div>
+                        </div>
+                        <div id="admMasterLockStatusBanner" style="padding:14px 18px; border-radius:12px; font-weight:700; font-size:0.9rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;"></div>
+                    </div>
+
+                    <!-- Class-Wise Granular Lock Roster -->
+                    <div class="adm-card">
+                        <div class="adm-card-title">
+                            <div>
+                                <span><i class="fa-solid fa-layer-group" style="color:#2563eb;"></i> Class-Wise Independent Lock Station</span>
+                                <div style="font-size:0.8rem; color:#64748b; font-weight:600; margin-top:3px;">
+                                    Granular Security: Freeze finished classes to protect finalized marks while leaving active classes open
+                                </div>
+                            </div>
+                            <button type="button" class="adm-pill active" onclick="window.renderAdmissionLockView()">
+                                <i class="fa-solid fa-rotate"></i> Refresh Status
+                            </button>
+                        </div>
+                        <div style="overflow-x:auto; border:1.5px solid #eef2f5; border-radius:12px;">
+                            <table class="adm-table">
+                                <thead>
+                                    <tr>
+                                        <th>CLASS &amp; TRACK</th>
+                                        <th style="width:110px; text-align:center;">APPLICANTS</th>
+                                        <th style="width:150px; text-align:center;">CURRENT STATUS</th>
+                                        <th style="min-width:200px; text-align:center;">LOCK / UNLOCK ACTION</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admClassLockTableTbody">
+                                    <tr><td colspan="4" style="text-align:center; padding:30px; color:#94a3b8;">Loading classes...</td></tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
@@ -2214,7 +2264,7 @@
 
     // TAB SWITCHING (6 TABS SUPPORT)
     window.switchAdmissionTab = function (tabKey) {
-        ['tab1', 'tab2', 'tab3', 'tab4', 'tab5', 'tab6'].forEach((t, i) => {
+        ['tab1', 'tab2', 'tab3', 'tab4', 'tab5', 'tab6', 'tab7'].forEach((t, i) => {
             const idx = i + 1;
             const btn = document.getElementById(`admTabBtn${idx}`);
             const content = document.getElementById(`admTabContent${idx}`);
@@ -2229,6 +2279,155 @@
         if (tabKey === 'tab4') renderAdmissionTabulationView();
         if (tabKey === 'tab5') renderAdmissionPrintView();
         if (tabKey === 'tab6') renderAdmissionSettingsView();
+        if (tabKey === 'tab7') window.renderAdmissionLockView();
+    };
+
+    
+    // ========================================================
+    // TAB 7: ADMISSION EXAM & CLASS LOCK ENGINE
+    // ========================================================
+    let admLockCache = {};
+
+    window.renderAdmissionLockView = async function() {
+        const tbody = document.getElementById('admClassLockTableTbody');
+        const masterBtnBox = document.getElementById('admMasterLockBtnContainer');
+        const masterBanner = document.getElementById('admMasterLockStatusBanner');
+        if (!tbody) return;
+
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:25px; color:#64748b;"><i class="fa-solid fa-circle-notch fa-spin"></i> Checking cloud lock status...</td></tr>`;
+
+        const year = admissionData.year || '2027';
+        try {
+            const res = await fetch(`${FIREBASE_BASE_URL}/cpscl_admission_lock_status/${year}.json`);
+            admLockCache = (res && res.ok) ? ((await res.json()) || {}) : {};
+        } catch (e) {
+            admLockCache = {};
+        }
+
+        const isGlobalLocked = Boolean(admLockCache._global);
+
+        // Render Master Banner & Action Button
+        if (masterBanner) {
+            if (isGlobalLocked) {
+                masterBanner.style.background = "#fef2f2";
+                masterBanner.style.border = "1.5px solid #fca5a5";
+                masterBanner.style.color = "#991b1b";
+                masterBanner.innerHTML = `
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <i class="fa-solid fa-lock" style="font-size:1.4rem;"></i>
+                        <div>
+                            <div>ALL EXAM EVALUATION IS CURRENTLY LOCKED</div>
+                            <div style="font-size:0.78rem; font-weight:600; color:#b91c1c; margin-top:2px;">No teachers across all classes can edit marks. Final results are frozen.</div>
+                        </div>
+                    </div>`;
+            } else {
+                masterBanner.style.background = "#ecfdf5";
+                masterBanner.style.border = "1.5px solid #a7f3d0";
+                masterBanner.style.color = "#065f46";
+                masterBanner.innerHTML = `
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <i class="fa-solid fa-lock-open" style="font-size:1.4rem;"></i>
+                        <div>
+                            <div>GLOBAL ADMISSION STATUS: OPEN FOR EVALUATION</div>
+                            <div style="font-size:0.78rem; font-weight:600; color:#047857; margin-top:2px;">Teachers can enter marks for active classes. Finished classes can be locked below.</div>
+                        </div>
+                    </div>`;
+            }
+        }
+
+        if (masterBtnBox) {
+            if (isGlobalLocked) {
+                masterBtnBox.innerHTML = `
+                    <button type="button" class="adm-btn-submit" onclick="window.toggleMasterAdmissionLock(false)" style="background:#059669 !important;">
+                        <i class="fa-solid fa-lock-open"></i> Unlock All Classes
+                    </button>`;
+            } else {
+                masterBtnBox.innerHTML = `
+                    <button type="button" class="adm-btn-submit" onclick="window.toggleMasterAdmissionLock(true)" style="background:#dc2626 !important;">
+                        <i class="fa-solid fa-lock"></i> Lock Entire Admission Exam
+                    </button>`;
+            }
+        }
+
+        // Render Class-wise table
+        const sheets = admissionData.sheets || {};
+        const sheetKeys = Object.keys(sheets);
+
+        if (sheetKeys.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:25px; color:#94a3b8;">No class sheets found. Ingest workbook in Tab 1 first.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = sheetKeys.map(k => {
+            const sh = sheets[k];
+            const isClassLocked = isGlobalLocked || Boolean(admLockCache[k]);
+
+            const statusBadge = isClassLocked
+                ? `<span style="background:#fef2f2; color:#dc2626; font-weight:800; font-size:0.78rem; padding:4px 12px; border-radius:50px; border:1px solid #fca5a5;"><i class="fa-solid fa-lock"></i> Locked</span>`
+                : `<span style="background:#ecfdf5; color:#059669; font-weight:800; font-size:0.78rem; padding:4px 12px; border-radius:50px; border:1px solid #a7f3d0;"><i class="fa-solid fa-lock-open"></i> Active</span>`;
+
+            const actionBtn = isClassLocked
+                ? `<button type="button" onclick="window.toggleAdmissionClassLock('${k}', false)" style="background:#ecfdf5; color:#059669; border:1.5px solid #a7f3d0; border-radius:50px; padding:6px 16px; font-weight:700; font-size:0.82rem; cursor:pointer;" title="Click to open this class for editing">
+                     <i class="fa-solid fa-lock-open"></i> Click to Unlock
+                   </button>`
+                : `<button type="button" onclick="window.toggleAdmissionClassLock('${k}', true)" style="background:#fef2f2; color:#dc2626; border:1.5px solid #fca5a5; border-radius:50px; padding:6px 16px; font-weight:700; font-size:0.82rem; cursor:pointer;" title="Click to freeze marks for this class">
+                     <i class="fa-solid fa-lock"></i> Click to Lock
+                   </button>`;
+
+            return `
+                <tr>
+                    <td>
+                        <strong style="color:#0f172a; font-size:0.92rem;">${sh.className}</strong><br>
+                        <span style="font-size:0.78rem; color:#64748b; font-weight:700;">Track: ${sh.version} (${sh.sheetName})</span>
+                    </td>
+                    <td style="text-align:center;">
+                        <span style="font-weight:800; color:#2563eb; background:#eff6ff; padding:3px 12px; border-radius:50px; border:1px solid #bfdbfe;">${(sh.students || []).length}</span>
+                    </td>
+                    <td style="text-align:center;">${statusBadge}</td>
+                    <td style="text-align:center;">${actionBtn}</td>
+                </tr>
+            `;
+        }).join('');
+    };
+
+    window.toggleAdmissionClassLock = async function(sheetKey, lockState) {
+        const year = admissionData.year || '2027';
+        admLockCache[sheetKey] = lockState;
+        try {
+            await fetch(`${FIREBASE_BASE_URL}/cpscl_admission_lock_status/${year}/${sheetKey}.json`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(lockState)
+            });
+            showToast(lockState ? `Locked ${sheetKey} successfully!` : `Unlocked ${sheetKey}!`, lockState ? "error" : "success");
+            await window.renderAdmissionLockView();
+        } catch (e) {
+            showToast("Failed to update lock state: " + e.message, "error");
+        }
+    };
+
+    window.toggleMasterAdmissionLock = async function(lockState) {
+        const year = admissionData.year || '2027';
+        const examId = `ADMISSION_${year}`;
+        admLockCache._global = lockState;
+        try {
+            await Promise.all([
+                fetch(`${FIREBASE_BASE_URL}/cpscl_admission_lock_status/${year}/_global.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(lockState)
+                }),
+                fetch(`${FIREBASE_BASE_URL}/cpscl_exams/${examId}/status.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(lockState ? 'Locked' : 'Active')
+                })
+            ]);
+            showToast(lockState ? "All Admission evaluation LOCKED across all classes!" : "All classes UNLOCKED for evaluation!", lockState ? "error" : "success");
+            await window.renderAdmissionLockView();
+        } catch (e) {
+            showToast("Failed to update master lock: " + e.message, "error");
+        }
     };
 
     function init() {
