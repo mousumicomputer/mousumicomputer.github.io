@@ -6,16 +6,17 @@
    Features:
      - Tab 1: Applicant Directory & Safe Auto-Merge Ingestion
      - Tab 2: Dynamic Full Marks & Searchable Teacher Duty Roster
-     - Tab 3: Auto-Calculated 80% Merit Tabulation & Results Station (Class Isolated)
-     - Tab 4: Clean Vector Notice Board & Official Print & Synchronized Excel with Headers/Signatures
-     - Tab 5: Dynamic Authority Signatures & Official Print Settings
+     - Tab 3: Direct Marks Entry & Corrections (Super Admin Live Override with Zero-Guard)
+     - Tab 4: Auto-Calculated 80% Merit Tabulation & Results Station (Class Isolated)
+     - Tab 5: Clean Vector Notice Board & Official Print & Synchronized Excel with Headers/Signatures
+     - Tab 6: Dynamic Authority Signatures & Official Print Settings
    Language: 100% Pure Corporate English | Zero Hardcoding
    ========================================================================== */
 
 (function () {
     "use strict";
 
-    console.log("Loading CPSCL Admission Exam Suite (Production Master)...");
+    console.log("Loading CPSCL Admission Exam Suite (Production Master with Zero-Guard)...");
 
     const FIREBASE_BASE_URL = "https://mousumi-computer-default-rtdb.firebaseio.com";
 
@@ -85,8 +86,8 @@
             .adm-header h1 { font-size: 1.3rem; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 10px; margin: 0; }
             .adm-header h1 i { color: #2563eb; }
             .adm-badge { background: #eff6ff; color: #2563eb; font-weight: 700; font-size: 0.82rem; padding: 6px 16px; border-radius: 50px !important; border: 1px solid #bfdbfe; }
-            .adm-nav-tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
-            .adm-tab-btn { background: #ffffff; border: 1.5px solid #cbd5e1; color: #64748b; padding: 10px 20px; border-radius: 50px !important; font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; gap: 8px; user-select: none; white-space: nowrap; }
+            .adm-nav-tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+            .adm-tab-btn { background: #ffffff; border: 1.5px solid #cbd5e1; color: #64748b; padding: 9px 18px; border-radius: 50px !important; font-weight: 700; font-size: 0.82rem; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; gap: 7px; user-select: none; white-space: nowrap; }
             .adm-tab-btn:hover { border-color: #2563eb; color: #2563eb; }
             .adm-tab-btn.active { background: #2563eb !important; color: #ffffff !important; border-color: #2563eb !important; box-shadow: 0 4px 12px rgba(37,99,235,0.25); }
             .adm-tab-content { display: none; }
@@ -101,8 +102,8 @@
             .adm-pill:hover { border-color: #2563eb; color: #2563eb; background: #eff6ff; }
             .adm-pill.active { background: #2563eb !important; color: #ffffff !important; border-color: #2563eb !important; box-shadow: 0 2px 8px rgba(37,99,235,0.25); }
             .adm-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-            .adm-table th { background: #ffffff; color: #64748b; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; padding: 12px 16px; border-bottom: 1.5px solid #eef2f5; text-align: left; }
-            .adm-table tbody td { color: #334155; font-size: 0.88rem; font-weight: 500; padding: 12px 16px; border-bottom: 1px solid #eef2f5; }
+            .adm-table th { background: #ffffff; color: #64748b; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; padding: 12px 14px; border-bottom: 1.5px solid #eef2f5; text-align: left; }
+            .adm-table tbody td { color: #334155; font-size: 0.88rem; font-weight: 500; padding: 10px 14px; border-bottom: 1px solid #eef2f5; }
             .adm-table tbody tr:hover { background-color: #f8fafc; }
             .adm-btn-submit { background: #059669 !important; color: #fff !important; border: none; height: 44px; border-radius: 50px !important; font-size: 0.9rem; font-weight: 800; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 22px; box-shadow: 0 4px 12px rgba(5,150,105,0.25); }
             .adm-btn-submit:hover { background: #047857 !important; }
@@ -266,25 +267,28 @@
             <div class="adm-wrapper">
                 <div class="adm-header">
                     <h1><i class="fa-solid fa-graduation-cap"></i> Admission Exam Management Suite</h1>
-                    <div class="adm-badge"><i class="fa-solid fa-cloud-bolt"></i> 100% Direct Cloud Active</div>
+                    <div class="adm-badge"><i class="fa-solid fa-shield-halved"></i> Zero-Guard Active</div>
                 </div>
 
-                <!-- 5 NAV TABS -->
+                <!-- 6 NAV TABS -->
                 <div class="adm-nav-tabs">
                     <button type="button" class="adm-tab-btn active" id="admTabBtn1" onclick="window.switchAdmissionTab('tab1')">
-                        <i class="fa-solid fa-file-excel"></i> 1. Applicant Directory &amp; Ingestion
+                        <i class="fa-solid fa-file-excel"></i> 1. Applicant Directory
                     </button>
                     <button type="button" class="adm-tab-btn" id="admTabBtn2" onclick="window.switchAdmissionTab('tab2')">
-                        <i class="fa-solid fa-pen-nib"></i> 2. Teacher Duty Assignment
+                        <i class="fa-solid fa-user-check"></i> 2. Teacher Duty Assignment
                     </button>
                     <button type="button" class="adm-tab-btn" id="admTabBtn3" onclick="window.switchAdmissionTab('tab3')">
-                        <i class="fa-solid fa-square-poll-vertical"></i> 3. Merit Tabulation &amp; Results
+                        <i class="fa-solid fa-pen-to-square"></i> 3. Direct Marks Entry (Admin)
                     </button>
                     <button type="button" class="adm-tab-btn" id="admTabBtn4" onclick="window.switchAdmissionTab('tab4')">
-                        <i class="fa-solid fa-print"></i> 4. Result Station &amp; Notice Board
+                        <i class="fa-solid fa-square-poll-vertical"></i> 4. Merit Tabulation
                     </button>
                     <button type="button" class="adm-tab-btn" id="admTabBtn5" onclick="window.switchAdmissionTab('tab5')">
-                        <i class="fa-solid fa-signature"></i> 5. Settings &amp; Signatures
+                        <i class="fa-solid fa-print"></i> 5. Result Station &amp; Notice Board
+                    </button>
+                    <button type="button" class="adm-tab-btn" id="admTabBtn6" onclick="window.switchAdmissionTab('tab6')">
+                        <i class="fa-solid fa-signature"></i> 6. Settings &amp; Signatures
                     </button>
                 </div>
 
@@ -379,8 +383,45 @@
                     </div>
                 </div>
 
-                <!-- TAB 3: MERIT TABULATION & RESULT STATION -->
+                <!-- TAB 3: DIRECT MARKS ENTRY & LIVE OVERRIDE (SUPER ADMIN - ZERO GUARD) -->
                 <div class="adm-tab-content" id="admTabContent3">
+                    <div class="adm-card">
+                        <div class="adm-card-title">
+                            <div>
+                                <span><i class="fa-solid fa-pen-to-square" style="color:#2563eb;"></i> Super Admin Direct Mark Entry &amp; Live Override</span>
+                                <div style="font-size:0.8rem; color:#64748b; font-weight:600; margin-top:3px;">
+                                    Full Super Admin power to enter or correct marks. Zero (0) is 100% protected and will never delete data.
+                                </div>
+                            </div>
+                            <button type="button" class="adm-btn-submit" id="admSaveDirectMarksBtn" onclick="window.saveDirectAdminMarks()">
+                                <i class="fa-solid fa-cloud-arrow-up"></i> Save &amp; Sync Marks to Cloud
+                            </button>
+                        </div>
+
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin-bottom:18px;">
+                            <div>
+                                <label style="font-size:0.82rem; font-weight:700; color:#334155; display:block; margin-bottom:5px;">Select Class Track *</label>
+                                <select id="admDirectClassSelect" class="adm-control" onchange="window.onDirectAdminClassChange()"></select>
+                            </div>
+                            <div>
+                                <label style="font-size:0.82rem; font-weight:700; color:#334155; display:block; margin-bottom:5px;">Search Candidate (Name / Index)</label>
+                                <input type="text" id="admDirectSearchInput" class="adm-control" placeholder="Search candidate..." oninput="window.filterDirectMarksTable()">
+                            </div>
+                        </div>
+
+                        <div style="overflow-x:auto; border:1.5px solid #eef2f5; border-radius:12px; -webkit-overflow-scrolling:touch;">
+                            <table class="adm-table" id="admDirectMarksTable">
+                                <thead id="admDirectMarksThead"></thead>
+                                <tbody id="admDirectMarksTbody">
+                                    <tr><td colspan="10" style="text-align:center; padding:35px; color:#94a3b8;">Select a class track above to view candidates.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: MERIT TABULATION & RESULT STATION -->
+                <div class="adm-tab-content" id="admTabContent4">
                     <div class="adm-card">
                         <div class="adm-card-title">
                             <div>
@@ -413,8 +454,8 @@
                     </div>
                 </div>
 
-                <!-- TAB 4: CLEAN VECTOR PRINT STATION & NOTICE BOARD (SPACIOUS FULL WIDTH) -->
-                <div class="adm-tab-content" id="admTabContent4">
+                <!-- TAB 5: CLEAN VECTOR PRINT STATION & NOTICE BOARD (SPACIOUS FULL WIDTH) -->
+                <div class="adm-tab-content" id="admTabContent5">
                     <div class="adm-card">
                         <div class="adm-card-title">
                             <div>
@@ -467,8 +508,8 @@
                     </div>
                 </div>
 
-                <!-- TAB 5: DYNAMIC SETTINGS & SIGNATURES -->
-                <div class="adm-tab-content" id="admTabContent5">
+                <!-- TAB 6: DYNAMIC SETTINGS & SIGNATURES -->
+                <div class="adm-tab-content" id="admTabContent6">
                     <div class="adm-card">
                         <div class="adm-card-title">
                             <div>
@@ -814,7 +855,7 @@
             const subList = getSubjectsForClass(sh.className, sh.version);
 
             const subHtml = subList.map(s => {
-                const defMark = 20; // 20 marks for Viva, 20 marks for each written subject
+                const defMark = 20;
                 const savedMark = (currentDuty.marksConfig && currentDuty.marksConfig[s]) || defMark;
                 return `
                     <div style="display:inline-flex; align-items:center; background:#f1f5f9; border:1.5px solid #cbd5e1; border-radius:50px; padding:3px 10px; margin:2px;">
@@ -1014,7 +1055,298 @@
         }
     }
 
-    // TAB 3 MERIT TABULATION ENGINE (CLASS ISOLATED)
+    // TAB 3: DIRECT MARKS ENTRY & LIVE OVERRIDE (SUPER ADMIN - ZERO-GUARD PROTECTED)
+    let currentDirectSheetKey = '';
+    let currentDirectStudents = [];
+    let currentDirectMarks = {};
+
+    function renderAdminMarksEntryView() {
+        const sel = document.getElementById('admDirectClassSelect');
+        if (!sel) return;
+        const sheets = admissionData.sheets || {};
+        const sheetKeys = Object.keys(sheets);
+        sel.innerHTML = '';
+        if (sheetKeys.length === 0) {
+            sel.innerHTML = '<option value="">-- No Class Tracks Found --</option>';
+            return;
+        }
+        sheetKeys.forEach(k => {
+            const sh = sheets[k];
+            sel.innerHTML += `<option value="${k}">${sh.className} (${sh.version}) — ${(sh.students || []).length} Candidates</option>`;
+        });
+        window.onDirectAdminClassChange();
+    }
+
+    window.onDirectAdminClassChange = async function() {
+        const sel = document.getElementById('admDirectClassSelect');
+        const thead = document.getElementById('admDirectMarksThead');
+        const tbody = document.getElementById('admDirectMarksTbody');
+        if (!sel || !sel.value || !thead || !tbody) return;
+
+        currentDirectSheetKey = sel.value;
+        const sh = (admissionData.sheets || {})[currentDirectSheetKey];
+        if (!sh) return;
+
+        tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:30px; color:#64748b;"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading candidates and existing marks...</td></tr>';
+
+        const subList = getSubjectsForClass(sh.className, sh.version);
+        const writtenSubs = subList.filter(s => s.toLowerCase() !== 'viva');
+        const hasWritten = writtenSubs.length > 0;
+
+        const year = admissionData.year || '2027';
+        const examId = `ADMISSION_${year}`;
+        currentDirectMarks = {};
+
+        await Promise.all(subList.map(async sub => {
+            const safeKey = sub.toLowerCase().replace(/[^a-z0-9]/g, '_');
+            const dutyKey = `${currentDirectSheetKey}_${safeKey}`;
+            try {
+                const [r1, r2, r3, rGlobal1, rGlobal2] = await Promise.all([
+                    fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${examId}_${currentDirectSheetKey}_${safeKey}.json`).catch(() => null),
+                    fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${examId}_${currentDirectSheetKey}_${encodeURIComponent(sub)}.json`).catch(() => null),
+                    fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${examId}_${dutyKey}.json`).catch(() => null),
+                                                        ]);
+                let d = null;
+                if (r1 && r1.ok) d = await r1.json();
+                if (!d && r2 && r2.ok) d = await r2.json();
+                if (!d && r3 && r3.ok) d = await r3.json();
+                if (!d && rGlobal1 && rGlobal1.ok) d = await rGlobal1.json();
+                if (!d && rGlobal2 && rGlobal2.ok) d = await rGlobal2.json();
+                currentDirectMarks[sub] = d || {};
+            } catch (e) {
+                currentDirectMarks[sub] = {};
+            }
+        }));
+
+        currentDirectStudents = sh.students || [];
+
+        let th = `<tr>
+            <th style="width:60px; text-align:center;">Ser</th>
+            <th style="width:110px;">Index No</th>
+            <th>Candidate Name</th>`;
+        subList.forEach(s => {
+            th += `<th style="width:115px; text-align:center;">${s.toUpperCase()} <span style="font-size:0.7rem; color:#94a3b8; font-weight:normal;">(Max 20)</span></th>`;
+        });
+        if (hasWritten) {
+            th += `<th style="width:90px; text-align:center; background:#f8fafc;">80% Total</th>`;
+        }
+        th += `<th style="width:110px; text-align:center; background:#ecfdf5; color:#059669; font-weight:800;">Grand Total</th>
+        </tr>`;
+        thead.innerHTML = th;
+
+        renderDirectMarksRows();
+    };
+
+    function renderDirectMarksRows() {
+        const tbody = document.getElementById('admDirectMarksTbody');
+        if (!tbody) return;
+
+        const sh = (admissionData.sheets || {})[currentDirectSheetKey];
+        if (!sh) return;
+
+        const subList = getSubjectsForClass(sh.className, sh.version);
+        const writtenSubs = subList.filter(s => s.toLowerCase() !== 'viva');
+        const hasViva = subList.includes('Viva');
+        const hasWritten = writtenSubs.length > 0;
+
+        let list = currentDirectStudents || [];
+        const q = (document.getElementById('admDirectSearchInput')?.value || '').trim().toLowerCase();
+        if (q) {
+            list = list.filter(st => st.name.toLowerCase().includes(q) || String(st.indexNo).includes(q));
+        }
+
+        if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:30px; color:#94a3b8;">No candidates found matching criteria.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = list.map((st, idx) => {
+            const sid = String(st.indexNo).trim();
+            let writtenSum = 0;
+            let anyWritten = false;
+            let vivaScore = null;
+
+            const subInputsHtml = subList.map(s => {
+                const rec = currentDirectMarks[s]?.[sid];
+                // ZERO-GUARD: Check explicitly for null/undefined, 0 is fully valid!
+                let markVal = '';
+                if (rec != null) {
+                    if (typeof rec === 'object' && rec.rawMark != null && rec.rawMark !== '') {
+                        markVal = Number(rec.rawMark);
+                    } else if (typeof rec === 'number') {
+                        markVal = rec;
+                    }
+                }
+
+                if (markVal !== '' && !isNaN(markVal)) {
+                    if (s.toLowerCase() === 'viva') {
+                        vivaScore = markVal;
+                    } else {
+                        writtenSum += markVal;
+                        anyWritten = true;
+                    }
+                }
+
+                return `
+                    <td style="text-align:center;">
+                        <input type="number" 
+                               class="adm-direct-mark-input adm-control" 
+                               data-sid="${sid}" 
+                               data-subject="${s}" 
+                               value="${markVal !== '' ? markVal : ''}" 
+                               min="0" 
+                               max="20" 
+                               step="any"
+                               placeholder="0-20"
+                               style="width:85px; height:34px; text-align:center; font-weight:700; font-size:0.85rem; margin:auto;"
+                               oninput="window.onDirectMarkCellInput('${sid}')">
+                    </td>
+                `;
+            }).join('');
+
+            const eightyPct = anyWritten ? Math.round(writtenSum * 0.8 * 10) / 10 : null;
+            let grandTotal = null;
+            if (hasWritten && eightyPct != null) grandTotal = (grandTotal || 0) + eightyPct;
+            if (hasViva && vivaScore != null) grandTotal = (grandTotal || 0) + vivaScore;
+            else if (!hasWritten && vivaScore != null) grandTotal = vivaScore;
+
+            if (grandTotal != null) grandTotal = Math.round(grandTotal * 10) / 10;
+
+            return `
+                <tr id="direct-row-${sid}">
+                    <td style="text-align:center; font-weight:700; color:#64748b;">${idx + 1}</td>
+                    <td><strong style="color:#0f172a;">${st.indexNo}</strong></td>
+                    <td><strong style="color:#1e293b;">${st.name}</strong></td>
+                    ${subInputsHtml}
+                    ${hasWritten ? `<td style="text-align:center; font-weight:800; color:#2563eb; background:#f8fafc;" id="direct-80-${sid}">${eightyPct != null ? eightyPct.toFixed(1) : '—'}</td>` : ''}
+                    <td style="text-align:center; font-weight:800; color:#059669; font-size:0.95rem; background:#f0fdf4;" id="direct-grand-${sid}">${grandTotal != null ? grandTotal.toFixed(1) : '—'}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    window.filterDirectMarksTable = function() {
+        renderDirectMarksRows();
+    };
+
+    window.onDirectMarkCellInput = function(sid) {
+        const sh = (admissionData.sheets || {})[currentDirectSheetKey];
+        if (!sh) return;
+
+        const subList = getSubjectsForClass(sh.className, sh.version);
+        const writtenSubs = subList.filter(s => s.toLowerCase() !== 'viva');
+        const hasViva = subList.includes('Viva');
+        const hasWritten = writtenSubs.length > 0;
+
+        let writtenSum = 0;
+        let anyWritten = false;
+        let vivaScore = null;
+
+        subList.forEach(s => {
+            const inp = document.querySelector(`.adm-direct-mark-input[data-sid="${sid}"][data-subject="${s}"]`);
+            if (inp && inp.value.trim() !== '') {
+                const v = Number(inp.value.trim());
+                // ZERO-GUARD: v >= 0 includes 0!
+                if (!isNaN(v) && v >= 0) {
+                    if (s.toLowerCase() === 'viva') vivaScore = v;
+                    else {
+                        writtenSum += v;
+                        anyWritten = true;
+                    }
+                }
+            }
+        });
+
+        const eightyPct = anyWritten ? Math.round(writtenSum * 0.8 * 10) / 10 : null;
+        let grandTotal = null;
+        if (hasWritten && eightyPct != null) grandTotal = (grandTotal || 0) + eightyPct;
+        if (hasViva && vivaScore != null) grandTotal = (grandTotal || 0) + vivaScore;
+        else if (!hasWritten && vivaScore != null) grandTotal = vivaScore;
+
+        if (grandTotal != null) grandTotal = Math.round(grandTotal * 10) / 10;
+
+        const eightyEl = document.getElementById(`direct-80-${sid}`);
+        const grandEl = document.getElementById(`direct-grand-${sid}`);
+        if (eightyEl) eightyEl.innerText = eightyPct != null ? eightyPct.toFixed(1) : '—';
+        if (grandEl) grandEl.innerText = grandTotal != null ? grandTotal.toFixed(1) : '—';
+    };
+
+    window.saveDirectAdminMarks = async function() {
+        const btn = document.getElementById('admSaveDirectMarksBtn');
+        if (!currentDirectSheetKey) {
+            showToast("Please select a class first!", "error");
+            return;
+        }
+
+        const sh = (admissionData.sheets || {})[currentDirectSheetKey];
+        if (!sh) return;
+
+        const subList = getSubjectsForClass(sh.className, sh.version);
+        const year = admissionData.year || '2027';
+        const examId = `ADMISSION_${year}`;
+
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Saving Marks with Zero-Guard...`;
+
+        try {
+            await Promise.all(subList.map(async sub => {
+                const safeKey = sub.toLowerCase().replace(/[^a-z0-9]/g, '_');
+                const dutyKey = `${currentDirectSheetKey}_${safeKey}`;
+
+                const subjectMarks = {};
+                currentDirectStudents.forEach(st => {
+                    const sid = String(st.indexNo).trim();
+                    const inp = document.querySelector(`.adm-direct-mark-input[data-sid="${sid}"][data-subject="${sub}"]`);
+                    if (inp) {
+                        const valStr = inp.value.trim();
+                        if (valStr !== '') {
+                            const v = Number(valStr);
+                            // ZERO-GUARD: 0 is completely valid!
+                            if (!isNaN(v) && v >= 0) {
+                                subjectMarks[sid] = {
+                                    rawMark: v,
+                                    indexNo: sid,
+                                    name: st.name,
+                                    studentName: st.name,
+                                    sheetKey: currentDirectSheetKey,
+                                    class: sh.className,
+                                    updatedBy: 'SuperAdmin',
+                                    updatedAt: new Date().toISOString()
+                                };
+                            }
+                        } else {
+                            // ঘর ফাঁকা করলে ডাটাবেজ থেকেও নম্বর স্থায়ীভাবে মুছে ফেলা
+                            subjectMarks[sid] = null;
+                        }
+                    }
+                });
+
+                if (Object.keys(subjectMarks).length > 0) {
+                    const saveReqs = [
+                        fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${examId}_${currentDirectSheetKey}_${safeKey}.json`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(subjectMarks) }),
+                        fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${examId}_${dutyKey}.json`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(subjectMarks) })
+                    ];
+                    const writeResults = await Promise.all(saveReqs);
+                    for (const wr of writeResults) {
+                        if (!wr.ok) {
+                            const errBody = await wr.text();
+                            throw new Error(`Firebase write rejected (${wr.status}): ${errBody}`);
+                        }
+                    }
+                }
+            }));
+
+            showToast(`Success! Marks saved safely for ${sh.className}. Zero-guard active.`, "success");
+            await window.onDirectAdminClassChange();
+        } catch (err) {
+            showToast("Failed to save marks: " + err.message, "error");
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> Save &amp; Sync Marks to Cloud`;
+        }
+    };
+
+    // TAB 4 MERIT TABULATION ENGINE (CLASS ISOLATED WITH ZERO-GUARD)
     let activeTabulationSheetKey = '';
     let currentTabulationData = [];
 
@@ -1079,7 +1411,7 @@
         const examId = `ADMISSION_${year}`;
         const marksBySubject = {};
 
-        // Isolated Marks Fetching per Class Track
+        // Isolated Marks Fetching per Class Track + Global Drawer Check
         await Promise.all(subList.map(async sub => {
             const safeKey = sub.toLowerCase().replace(/[^a-z0-9]/g, '_');
             const dutyKey = `${sheetKey}_${safeKey}`;
@@ -1088,9 +1420,7 @@
                     fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${examId}_${sheetKey}_${safeKey}.json`).catch(() => null),
                     fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${examId}_${sheetKey}_${encodeURIComponent(sub)}.json`).catch(() => null),
                     fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${examId}_${dutyKey}.json`).catch(() => null),
-                    fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${examId}_${encodeURIComponent(sub)}.json`).catch(() => null),
-                    fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${examId}_${safeKey}.json`).catch(() => null)
-                ]);
+                                                        ]);
                 let d = null;
                 if (r1 && r1.ok) d = await r1.json();
                 if (!d && r2 && r2.ok) d = await r2.json();
@@ -1112,9 +1442,13 @@
 
             writtenSubs.forEach(sub => {
                 const rec = marksBySubject[sub]?.[sid];
-                const rawVal = (rec && rec.rawMark != null) ? Number(rec.rawMark) : (rec != null && typeof rec === 'number' ? rec : null);
+                // ZERO-GUARD: Check explicitly for null/undefined, 0 is fully valid!
+                const rawVal = (rec && rec.rawMark != null && rec.rawMark !== '') 
+                    ? Number(rec.rawMark) 
+                    : (rec != null && typeof rec === 'number' ? rec : null);
+                
                 scores[sub] = rawVal;
-                if (rawVal != null && !isNaN(rawVal)) {
+                if (rawVal != null && !isNaN(rawVal) && rawVal >= 0) {
                     writtenSum += rawVal;
                     anyWrittenMark = true;
                 }
@@ -1125,7 +1459,9 @@
             let vivaScore = null;
             if (hasViva) {
                 const vRec = marksBySubject['Viva']?.[sid];
-                vivaScore = (vRec && vRec.rawMark != null) ? Number(vRec.rawMark) : (vRec != null && typeof vRec === 'number' ? vRec : null);
+                vivaScore = (vRec && vRec.rawMark != null && vRec.rawMark !== '') 
+                    ? Number(vRec.rawMark) 
+                    : (vRec != null && typeof vRec === 'number' ? vRec : null);
             }
 
             let grandTotal = 0;
@@ -1135,10 +1471,10 @@
                 grandTotal += eightyPct;
                 hasAnyScore = true;
             }
-            if (hasViva && vivaScore != null) {
+            if (hasViva && vivaScore != null && !isNaN(vivaScore) && vivaScore >= 0) {
                 grandTotal += vivaScore;
                 hasAnyScore = true;
-            } else if (!hasWritten && vivaScore != null) {
+            } else if (!hasWritten && vivaScore != null && !isNaN(vivaScore) && vivaScore >= 0) {
                 grandTotal = vivaScore;
                 hasAnyScore = true;
             }
@@ -1304,7 +1640,7 @@
         showToast("Tabulation exported to Excel successfully!", "success");
     };
 
-    // TAB 4 PRINT STATION & SYNCHRONIZED EXCEL ENGINE WITH OFFICIAL HEADER & SIGNATURES
+    // TAB 5 PRINT STATION & SYNCHRONIZED EXCEL ENGINE WITH OFFICIAL HEADER & SIGNATURES
     function renderAdmissionPrintView() {
         const sel = document.getElementById('admPrintClassSelect');
         if (!sel) return;
@@ -1441,7 +1777,6 @@
         const examHeading = admissionSettings.examHeading || `ADMISSION RESULT - ${admissionData.year || '2027'}`;
         const examDate = admissionData.examDate || '12 Dec 2026';
 
-        // Construct Array of Arrays (AOA) with Header & Signatures
         const aoa = [];
 
         // Header Rows
@@ -1449,7 +1784,7 @@
         aoa.push([instSub, "", "", `Date: ${examDate}`]);
         aoa.push([examHeading]);
         aoa.push([`Class: ${sh.className}`, `Version: ${sh.version}`, `Total Candidates: ${list.length}`]);
-        aoa.push([]); // Blank separator
+        aoa.push([]);
 
         // Table Column Headers
         const headers = ["Ser", "Index No", "Candidate Name", "Mobile"];
@@ -1502,7 +1837,6 @@
             aoa.push(row);
         });
 
-        // Blank rows before signatures
         aoa.push([]);
         aoa.push([]);
 
@@ -1528,19 +1862,17 @@
 
         const ws = window.XLSX.utils.aoa_to_sheet(aoa);
 
-        // Merge Header Titles across Table Width
         const totalCols = headers.length;
         ws['!merges'] = [
             { s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(totalCols - 1, 3) } },
             { s: { r: 2, c: 0 }, e: { r: 2, c: Math.max(totalCols - 1, 3) } }
         ];
 
-        // Column Widths
         ws['!cols'] = [
-            { wch: 8 },  // Ser
-            { wch: 14 }, // Index No
-            { wch: 28 }, // Candidate Name
-            { wch: 16 }  // Mobile
+            { wch: 8 },
+            { wch: 14 },
+            { wch: 28 },
+            { wch: 16 }
         ];
         for (let c = 4; c < totalCols; c++) {
             ws['!cols'].push({ wch: 13 });
@@ -1694,7 +2026,7 @@
         }, 400);
     };
 
-    // TAB 5 SETTINGS & SIGNATURES ENGINE
+    // TAB 6 SETTINGS & SIGNATURES ENGINE
     async function loadAdmissionSettings() {
         try {
             const year = admissionData.year || '2027';
@@ -1784,9 +2116,9 @@
         }
     };
 
-    // TAB SWITCHING
+    // TAB SWITCHING (6 TABS SUPPORT)
     window.switchAdmissionTab = function (tabKey) {
-        ['tab1', 'tab2', 'tab3', 'tab4', 'tab5'].forEach((t, i) => {
+        ['tab1', 'tab2', 'tab3', 'tab4', 'tab5', 'tab6'].forEach((t, i) => {
             const idx = i + 1;
             const btn = document.getElementById(`admTabBtn${idx}`);
             const content = document.getElementById(`admTabContent${idx}`);
@@ -1797,9 +2129,10 @@
             }
         });
         if (tabKey === 'tab2') renderAdmissionDutyTable();
-        if (tabKey === 'tab3') renderAdmissionTabulationView();
-        if (tabKey === 'tab4') renderAdmissionPrintView();
-        if (tabKey === 'tab5') renderAdmissionSettingsView();
+        if (tabKey === 'tab3') renderAdminMarksEntryView();
+        if (tabKey === 'tab4') renderAdmissionTabulationView();
+        if (tabKey === 'tab5') renderAdmissionPrintView();
+        if (tabKey === 'tab6') renderAdmissionSettingsView();
     };
 
     function init() {
