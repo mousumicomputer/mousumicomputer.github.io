@@ -850,29 +850,38 @@
         const teachers = await loadAdmissionTeachers();
         await loadExistingAdmissionDuties();
 
-        try {
-            const year = admissionData.year || '2027';
-            const cRes = await fetch(`${FIREBASE_BASE_URL}/admission_coordinator/${year}.json`).catch(() => null);
-            if (cRes && cRes.ok) {
-                const cData = await cRes.json();
-                if (cData && cData.teacherId) {
-                    const cTeacher = teachers.find(t => t.tid === cData.teacherId);
-                    const cInp = document.getElementById('admCoordinatorSearch');
-                    const cHid = document.getElementById('admCoordinatorTid');
-                    if (cInp) cInp.value = cTeacher ? `${cTeacher.name} (${cTeacher.tid})` : `${cData.teacherName} (${cData.teacherId})`;
-                    if (cHid) cHid.value = cData.teacherId;
-                }
-            }
-        } catch (e) {}
+
+
+                // লোড করা ডিউটি থেকে সরাসরি ইন-চার্জ বের করে বসানো
+        const savedCoord = (admDutyAssignments && admDutyAssignments._coordinator) ? admDutyAssignments._coordinator : null;
+        const cInp = document.getElementById('admCoordinatorSearch');
+        const cHid = document.getElementById('admCoordinatorTid');
+
+        if (savedCoord && savedCoord.teacherId && cInp && cHid) {
+            const cTeacher = teachers.find(t => t.tid === savedCoord.teacherId);
+            cInp.value = cTeacher ? `${cTeacher.name} (${cTeacher.tid})` : `${savedCoord.teacherName} (${savedCoord.teacherId})`;
+            cHid.value = savedCoord.teacherId;
+        }
 
         window.onCoordinatorSearch = function(inputEl) {
             const val = inputEl.value.trim();
             const hiddenIdEl = document.getElementById('admCoordinatorTid');
             if (!hiddenIdEl) return;
             const teachers = admTeacherCache || [];
-            const matched = teachers.find(t => `${t.name} (${t.tid})`.toLowerCase() === val.toLowerCase() || t.tid.toLowerCase() === val.toLowerCase() || t.name.toLowerCase() === val.toLowerCase());
-            if (matched) hiddenIdEl.value = matched.tid;
-            else if (!val) hiddenIdEl.value = '';
+            let matched = teachers.find(t => `${t.name} (${t.tid})`.toLowerCase() === val.toLowerCase() || t.tid.toLowerCase() === val.toLowerCase() || t.name.toLowerCase() === val.toLowerCase());
+            if (!matched && val.includes('(') && val.includes(')')) {
+                const idInside = val.match(/\(([^)]+)\)/);
+                if (idInside) {
+                    const parsedId = idInside[1].trim();
+                    matched = teachers.find(t => t.tid.toLowerCase() === parsedId.toLowerCase());
+                }
+            }
+            if (matched) {
+                hiddenIdEl.value = matched.tid;
+                inputEl.value = `${matched.name} (${matched.tid})`;
+            } else if (!val) {
+                hiddenIdEl.value = '';
+            }
         };
 
         window.clearCoordinatorTeacher = function() {
@@ -880,6 +889,7 @@
             const cHid = document.getElementById('admCoordinatorTid');
             if (cInp) cInp.value = '';
             if (cHid) cHid.value = '';
+            if (admDutyAssignments) delete admDutyAssignments._coordinator;
         };
 
         let datalistEl = document.getElementById('adm-teachers-global-datalist');
@@ -1050,27 +1060,46 @@
         btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Publishing to Cloud...`;
 
         try {
+                        // Save Coordinator directly inside the authorized assignments payload
+            let coordTid = document.getElementById('admCoordinatorTid')?.value.trim();
+            const coordInpVal = document.getElementById('admCoordinatorSearch')?.value.trim() || '';
+
+            if (!coordTid && coordInpVal.includes('(')) {
+                const idMatch = coordInpVal.match(/\(([^)]+)\)/);
+                if (idMatch) coordTid = idMatch[1].trim();
+            }
+            if (!coordTid && coordInpVal) {
+                const matched = (admTeacherCache || []).find(t => t.name.toLowerCase() === coordInpVal.toLowerCase() || t.tid.toLowerCase() === coordInpVal.toLowerCase());
+                if (matched) coordTid = matched.tid;
+            }
+
+            const coordTeacher = (admTeacherCache || []).find(t => t.tid === coordTid);
+            const coordPayload = coordTid ? {
+                teacherId: coordTid,
+                teacherName: coordTeacher?.name || (coordInpVal ? coordInpVal.replace(/\([^)]*\)/, '').trim() : ''),
+                teacherMobile: coordTeacher?.mobile || '',
+                assignedAt: new Date().toISOString()
+            } : null;
+
+            if (coordPayload) {
+                dutyPayload['_coordinator'] = coordPayload;
+                examTeacherAssignments['_coordinator'] = coordPayload;
+            }
+
             await fetch(`${FIREBASE_BASE_URL}/admission_teacher_assignments/${year}.json`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(dutyPayload)
             });
 
-            // Save Designated Monitoring In-Charge
-            const coordTid = document.getElementById('admCoordinatorTid')?.value.trim();
-            const coordTeacher = teachers.find(t => t.tid === coordTid);
-            const coordPayload = coordTid ? {
-                teacherId: coordTid,
-                teacherName: coordTeacher?.name || '',
-                teacherMobile: coordTeacher?.mobile || '',
-                assignedAt: new Date().toISOString()
-            } : null;
-
-            await fetch(`${FIREBASE_BASE_URL}/admission_coordinator/${year}.json`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(coordPayload)
-            });
+            // Save Designated Monitoring In-Charge directly to admission_coordinator
+            if (coordPayload) {
+                await fetch(`${FIREBASE_BASE_URL}/admission_coordinator/${year}.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(coordPayload)
+                }).catch(() => {});
+            }
 
             const examMeta = {
                 id: examId,
