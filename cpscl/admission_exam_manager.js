@@ -39,21 +39,15 @@
         alert(message);
     }
 
-    // Dynamic 3-Group Subject Detector based on Official CPSCL Syllabus
+    // Dynamic Subject Detector based on Official CPSCL Syllabus (Class 2 to 9: 100 Marks Written + 20 Viva)
     function getSubjectsForClass(className, version) {
         const c = String(className || '').toLowerCase().trim();
-        // Group 1: Nursery, KG, Class 1 / One (Bangla & English) -> Only Viva
+        // Group 1: Nursery, KG, Class 1 / One -> Only Viva
         if (c.includes('nursery') || c.includes('kg') || c.includes('one') || c === '1' || c === '01' || c.endsWith(' 1') || c.endsWith(' 01')) {
             return ['Viva'];
         }
-        // Group 3: Class 6, 7, 8, 9 (Six, Seven, Eight, Nine) -> Bangla, English, Math, Science, Viva
-        if (c.includes('six') || c.includes('seven') || c.includes('eight') || c.includes('nine') ||
-            c === '6' || c === '06' || c === '7' || c === '07' || c === '8' || c === '08' || c === '9' || c === '09' ||
-            c.endsWith(' 6') || c.endsWith(' 06') || c.endsWith(' 7') || c.endsWith(' 07') || c.endsWith(' 8') || c.endsWith(' 08') || c.endsWith(' 9') || c.endsWith(' 09')) {
-            return ['Bangla', 'English', 'Math', 'Science', 'Viva'];
-        }
-        // Group 2: Class 2, 3, 4, 5 (Two, Three, Four, Five) -> Bangla, English, Math, Viva
-        return ['Bangla', 'English', 'Math', 'Viva'];
+        // Group 2: Class 2 to Class 9 -> Bangla (25), English (25), Math (25), Science (25), Viva (20)
+        return ['Bangla', 'English', 'Math', 'Science', 'Viva'];
     }
 
     let admissionData = {
@@ -855,8 +849,11 @@
             const subList = getSubjectsForClass(sh.className, sh.version);
 
             const subHtml = subList.map(s => {
-                const defMark = 20;
-                const savedMark = (currentDuty.marksConfig && currentDuty.marksConfig[s]) || defMark;
+                const defMark = s.toLowerCase() === 'viva' ? 20 : 25;
+                let savedMark = (currentDuty.marksConfig && currentDuty.marksConfig[s]);
+                if (!savedMark || (s.toLowerCase() !== 'viva' && savedMark === 20)) {
+                    savedMark = defMark;
+                }
                 return `
                     <div style="display:inline-flex; align-items:center; background:#f1f5f9; border:1.5px solid #cbd5e1; border-radius:50px; padding:3px 10px; margin:2px;">
                         <span style="font-weight:700; color:#334155; font-size:0.75rem; margin-right:5px;">${s}:</span>
@@ -951,7 +948,7 @@
                 subList.forEach(sub => {
                     const markInp = document.querySelector(`.adm-sub-mark[data-sheet="${sheetKey}"][data-subject="${sub}"]`);
                     const val = markInp ? parseInt(markInp.value) : null;
-                    const def = 20;
+                    const def = sub.toLowerCase() === 'viva' ? 20 : 25;
                     marksConfig[sub] = (val && !isNaN(val) && val > 0) ? val : def;
                 });
 
@@ -1125,7 +1122,8 @@
             <th style="width:110px;">Index No</th>
             <th>Candidate Name</th>`;
         subList.forEach(s => {
-            th += `<th style="width:115px; text-align:center;">${s.toUpperCase()} <span style="font-size:0.7rem; color:#94a3b8; font-weight:normal;">(Max 20)</span></th>`;
+            const max = s.toLowerCase() === 'viva' ? 20 : 25;
+            th += `<th style="width:115px; text-align:center;">${s.toUpperCase()} <span style="font-size:0.7rem; color:#94a3b8; font-weight:normal;">(Max ${max})</span></th>`;
         });
         if (hasWritten) {
             th += `<th style="width:90px; text-align:center; background:#f8fafc;">80% Total</th>`;
@@ -1187,6 +1185,7 @@
                     }
                 }
 
+                const max = s.toLowerCase() === 'viva' ? 20 : 25;
                 return `
                     <td style="text-align:center;">
                         <input type="number" 
@@ -1195,9 +1194,9 @@
                                data-subject="${s}" 
                                value="${markVal !== '' ? markVal : ''}" 
                                min="0" 
-                               max="20" 
+                               max="${max}" 
                                step="any"
-                               placeholder="0-20"
+                               placeholder="0-${max}"
                                style="width:85px; height:34px; text-align:center; font-weight:700; font-size:0.85rem; margin:auto;"
                                oninput="window.onDirectMarkCellInput('${sid}')">
                     </td>
@@ -1710,11 +1709,11 @@
                         <th style="width:100px;">Index No</th>
                         <th>Candidate Name</th>
                         <th>Mobile</th>
-                        ${printType === 'tabulation' ? writtenSubs.map(s => `<th style="text-align:center;">${s.toUpperCase()}</th>`).join('') : ''}
-                        ${printType === 'tabulation' && hasWritten ? '<th style="text-align:center;">Written</th><th style="text-align:center;">80%</th>' : ''}
-                        ${printType === 'merit' && hasWritten ? '<th style="text-align:center;">Written</th>' : ''}
-                        ${hasViva ? '<th style="text-align:center;">Viva</th>' : ''}
-                        <th style="text-align:center; font-weight:800; color:#059669;">Grand Total</th>
+                        ${printType === 'tabulation' ? writtenSubs.map(s => `<th style="text-align:center;">${s.toUpperCase()} (25)</th>`).join('') : ''}
+                        ${printType === 'tabulation' && hasWritten ? '<th style="text-align:center;">Written (100)</th><th style="text-align:center;">80%</th>' : ''}
+                        ${printType === 'merit' && hasWritten ? '<th style="text-align:center;">Written (80%)</th>' : ''}
+                        ${hasViva ? '<th style="text-align:center;">Viva (20)</th>' : ''}
+                        <th style="text-align:center; font-weight:800; color:#059669;">Grand Total (100)</th>
                         <th style="text-align:center; width:90px;">Remarks</th>
                     </tr>
                 </thead>
@@ -1789,20 +1788,20 @@
         // Table Column Headers
         const headers = ["Ser", "Index No", "Candidate Name", "Mobile"];
         if (printType === 'tabulation') {
-            writtenSubs.forEach(s => headers.push(s.toUpperCase()));
+            writtenSubs.forEach(s => headers.push(s.toUpperCase() + " (25)"));
             if (hasWritten) {
-                headers.push("Written Total");
+                headers.push("Written Total (100)");
                 headers.push("80% of Written");
             }
         } else {
             if (hasWritten) {
-                headers.push("Written");
+                headers.push("Written (80%)");
             }
         }
         if (hasViva) {
-            headers.push("Viva");
+            headers.push("Viva (20)");
         }
-        headers.push("Grand Total");
+        headers.push("Grand Total (100)");
         headers.push("Remarks");
         aoa.push(headers);
 
@@ -1967,17 +1966,17 @@
                 <meta charset="UTF-8">
                 <title>Admission Result - ${sh.className} (${sh.version})</title>
                 <style>
-                    @page { size: A4 portrait; margin: 10mm 10mm 14mm 10mm; }
+                    @page { size: ${printType === 'tabulation' ? 'A4 landscape' : 'A4 portrait'}; margin: 8mm 8mm 12mm 8mm; }
                     * { box-sizing: border-box; }
                     body { font-family: Arial, sans-serif; color: #000; margin: 0; padding: 0; }
-                    .header { margin-bottom: 10px; border-bottom: 1.5px solid #000; padding-bottom: 6px; }
+                    .header { margin-bottom: 8px; border-bottom: 1.5px solid #000; padding-bottom: 5px; }
                     .header h2 { font-size: 15px; font-weight: bold; margin: 0 0 2px; text-transform: uppercase; text-align: center; }
                     .header .estb-line { font-size: 11px; font-weight: bold; text-align: center; margin: 2px 0; }
                     .header .date-line { font-size: 11px; font-weight: bold; text-align: right; margin-top: -15px; }
-                    .header h3 { font-size: 13px; font-weight: bold; margin: 6px 0 2px; text-transform: uppercase; text-align: center; }
-                    .meta-bar { display: flex; justify-content: space-between; font-size: 11px; font-weight: bold; border: 1.2px solid #000; padding: 5px 12px; background: #f8fafc; margin-bottom: 10px; }
-                    table { width: 100%; border-collapse: collapse; }
-                    th, td { border: 1.2px solid #000; padding: 5px 6px; font-size: 11px; text-align: center; }
+                    .header h3 { font-size: 13px; font-weight: bold; margin: 5px 0 2px; text-transform: uppercase; text-align: center; }
+                    .meta-bar { display: flex; justify-content: space-between; font-size: 11px; font-weight: bold; border: 1.2px solid #000; padding: 4px 10px; background: #f8fafc; margin-bottom: 8px; }
+                    table { width: 100%; border-collapse: collapse; table-layout: auto; }
+                    th, td { border: 1.2px solid #000; padding: ${printType === 'tabulation' ? '4px 3px' : '5px 6px'}; font-size: ${printType === 'tabulation' ? '10px' : '11px'}; text-align: center; }
                     th { background-color: #f1f5f9; font-weight: bold; text-transform: uppercase; }
                     .footer { display: flex; justify-content: center; gap: 45px; align-items: flex-end; margin-top: 50px; text-align: center; page-break-inside: avoid; }
                     .sig-block { text-align: center; width: 165px; }
@@ -2004,11 +2003,11 @@
                             <th style="width:12%;">Index No</th>
                             <th style="text-align:left; padding-left:12px;">Candidate Name</th>
                             <th style="width:14%;">Mobile</th>
-                            ${printType === 'tabulation' ? writtenSubs.map(s => `<th style="width:8%;">${s.toUpperCase()}</th>`).join('') : ''}
-                            ${printType === 'tabulation' && hasWritten ? '<th style="width:8%;">Written</th><th style="width:8%;">80%</th>' : ''}
-                            ${printType === 'merit' && hasWritten ? '<th style="width:10%;">Written</th>' : ''}
-                            ${hasViva ? '<th style="width:10%;">Viva</th>' : ''}
-                            <th style="width:11%;">Grand Total</th>
+                            ${printType === 'tabulation' ? writtenSubs.map(s => `<th>${s.toUpperCase()} (25)</th>`).join('') : ''}
+                            ${printType === 'tabulation' && hasWritten ? '<th>Written (100)</th><th>80%</th>' : ''}
+                            ${printType === 'merit' && hasWritten ? '<th style="width:12%;">Written (80%)</th>' : ''}
+                            ${hasViva ? `<th style="${printType === 'merit' ? 'width:10%;' : ''}">Viva (20)</th>` : ''}
+                            <th style="${printType === 'merit' ? 'width:13%;' : ''}">Grand Total (100)</th>
                             <th style="width:11%;">Remarks</th>
                         </tr>
                     </thead>
