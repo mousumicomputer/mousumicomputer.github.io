@@ -2279,7 +2279,6 @@
             sel.innerHTML += `<option value="${k}">${sh.className} (${sh.version}) — ${(sh.students || []).length} Candidates</option>`;
         });
 
-        // Batch Class Checkbox Pills
         if (chkContainer) {
             chkContainer.innerHTML = sheetKeys.map(k => {
                 const sh = sheets[k];
@@ -2309,7 +2308,6 @@
         return keys;
     };
 
-    // Helper: Compute Tabulation and Remarks for any SheetKey
     window.fetchTabulatedDataForSheet = async function(sheetKey) {
         const sh = (admissionData.sheets || {})[sheetKey];
         if (!sh) return null;
@@ -2442,315 +2440,6 @@
         };
     };
 
-    // ========================================================
-    // BATCH PRINT ENGINE (SELECTED CLASSES WITH AUTO PAGE BREAK)
-    // ========================================================
-    window.executeBatchAdmissionPrint = async function() {
-        const selectedKeys = window.getSelectedBatchSheetKeys();
-        if (selectedKeys.length === 0) {
-            showToast("Please select at least one class for batch printing!", "error");
-            return;
-        }
-
-        showToast(`Preparing batch print for ${selectedKeys.length} class(es)...`, "info");
-        await loadAdmissionRemarksOverrides();
-
-        const printType = document.getElementById('admPrintTypeSelect')?.value || 'blank_remarks';
-        const instName = admissionSettings.institutionName || 'CANTONMENT PUBLIC SCHOOL AND COLLEGE LALMONIRHAT';
-        const examHeading = admissionSettings.examHeading || `ADMISSION RESULT - ${admissionData.year || '2027'}`;
-        const examDate = admissionData.examDate || '12 Dec 2026';
-
-        const sigs = admissionSettings.signatures || [{ title: 'Committee' }, { title: 'VP (School)' }, { title: 'Principal' }];
-        const sigsHtml = sigs.map(s => `
-            <div class="sig-block">
-                <div class="sig-line"></div>
-                <div class="sig-title">${s.title}</div>
-            </div>
-        `).join('');
-
-        let batchHtmlPages = '';
-
-        for (const sheetKey of selectedKeys) {
-            const data = await window.fetchTabulatedDataForSheet(sheetKey);
-            if (!data) continue;
-
-            let list = [...data.tabulated];
-            if (printType === 'public_notice') {
-                list = list.filter(st => st.finalRemark === 'Qualified' || st.finalRemark === 'Waiting');
-            }
-            list.forEach((st, idx) => { st.printSer = idx + 1; });
-
-            if (list.length === 0) continue;
-
-            let rowsHtml = '';
-            if (printType === 'public_notice') {
-                list.forEach(st => {
-                    rowsHtml += `
-                        <tr>
-                            <td style="text-align:center; font-weight:bold;">${st.printSer}</td>
-                            <td style="text-align:center; font-weight:bold;">${st.indexNo}</td>
-                            <td style="text-align:left; padding-left:16px; font-weight:bold;">${st.name}</td>
-                            <td style="text-align:center; font-weight:bold;">${st.finalRemark}</td>
-                        </tr>
-                    `;
-                });
-            } else {
-                list.forEach(st => {
-                    const writtenDisplay = st.isAbsent ? '—' : (st.eightyPct != null ? st.eightyPct.toFixed(1) : (st.writtenSum != null ? st.writtenSum : '—'));
-                    const vivaDisplay = st.isAbsent ? '—' : (st.vivaScore != null ? st.vivaScore : '—');
-                    const grandDisplay = st.isAbsent ? 'Absent' : st.grandTotal.toFixed(1);
-                    const remDisplay = (printType === 'blank_remarks') ? '' : st.finalRemark;
-
-                    rowsHtml += `
-                        <tr>
-                            <td style="text-align:center; font-weight:bold;">${st.printSer}</td>
-                            <td style="text-align:center; font-weight:bold;">${st.indexNo}</td>
-                            <td style="text-align:left; padding-left:12px; font-weight:600;">${st.name}</td>
-                            <td style="text-align:center;">${st.mobile || '—'}</td>
-                            ${printType === 'tabulation' ? data.writtenSubs.map(s => `<td style="text-align:center;">${st.scores[s] != null ? st.scores[s] : '—'}</td>`).join('') : ''}
-                            ${printType === 'tabulation' && data.hasWritten ? `<td style="text-align:center; font-weight:bold;">${st.writtenSum != null ? st.writtenSum : '—'}</td><td style="text-align:center; font-weight:bold;">${st.eightyPct != null ? st.eightyPct.toFixed(1) : '—'}</td>` : ''}
-                            ${(printType === 'merit' || printType === 'blank_remarks') && data.hasWritten ? `<td style="text-align:center; font-weight:bold;">${writtenDisplay}</td>` : ''}
-                            ${data.hasViva ? `<td style="text-align:center; font-weight:bold;">${vivaDisplay}</td>` : ''}
-                            <td style="text-align:center; font-weight:bold; font-size:12px;">${grandDisplay}</td>
-                            <td style="text-align:center; font-weight:bold; min-width:85px; height:24px;">${remDisplay}</td>
-                        </tr>
-                    `;
-                });
-            }
-
-            let docSubtitle = examHeading;
-            if (printType === 'blank_remarks') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">EVALUATION &amp; REVIEW WORKSHEET (BLANK REMARKS FOR MANUAL REVIEW)</span>';
-            else if (printType === 'public_notice') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">LIST OF QUALIFIED &amp; WAITING CANDIDATES (OFFICIAL PUBLICATION)</span>';
-
-            const tableTheadHtml = (printType === 'public_notice') ? `
-                <tr>
-                    <th style="width:10%; text-align:center;">SER</th>
-                    <th style="width:20%; text-align:center;">INDEX NO</th>
-                    <th style="text-align:left; padding-left:16px;">CANDIDATE NAME</th>
-                    <th style="width:22%; text-align:center;">REMARKS</th>
-                </tr>
-            ` : `
-                <tr>
-                    <th style="width:7%;">Ser</th>
-                    <th style="width:12%;">Index No</th>
-                    <th style="text-align:left; padding-left:12px;">Candidate Name</th>
-                    <th style="width:14%;">Mobile</th>
-                    ${printType === 'tabulation' ? data.writtenSubs.map(s => `<th>${s.toUpperCase()} (25)</th>`).join('') : ''}
-                    ${printType === 'tabulation' && data.hasWritten ? '<th>Written (100)</th><th>80%</th>' : ''}
-                    ${(printType === 'merit' || printType === 'blank_remarks') && data.hasWritten ? '<th style="width:12%;">Written (80%)</th>' : ''}
-                    ${data.hasViva ? '<th style="width:10%;">Viva (20)</th>' : ''}
-                    <th style="${(printType === 'merit' || printType === 'blank_remarks') ? 'width:13%;' : ''}">${data.grandTotalLabel}</th>
-                    <th style="width:${printType === 'blank_remarks' ? '14%' : '11%'};">Remarks</th>
-                </tr>
-            `;
-
-            batchHtmlPages += `
-                <div class="class-section-page">
-                    <div class="header">
-                        <h2>${instName}</h2>
-                        <div class="estb-line">ESTB: 2014</div>
-                        <div class="date-line">Date: ${examDate}</div>
-                        <h3>${docSubtitle}</h3>
-                    </div>
-                    <div class="meta-bar">
-                        <div>Class: <strong>${data.sh.className}</strong></div>
-                        <div>Version: <strong>${data.sh.version}</strong></div>
-                        <div>Total Candidates: <strong>${list.length}</strong></div>
-                    </div>
-                    <table>
-                        <thead>${tableTheadHtml}</thead>
-                        <tbody>${rowsHtml}</tbody>
-                    </table>
-                    <div class="footer">${sigsHtml}</div>
-                </div>
-            `;
-        }
-
-        if (!batchHtmlPages) {
-            showToast("No printable candidates found in selected classes!", "error");
-            return;
-        }
-
-        const oldIframe = document.getElementById('adm-print-frame');
-        if (oldIframe) oldIframe.remove();
-
-        const iframe = document.createElement('iframe');
-        iframe.id = 'adm-print-frame';
-        iframe.style.cssText = 'position:fixed; left:-9999px; top:-9999px; width:210mm; height:297mm; border:none;';
-        document.body.appendChild(iframe);
-
-        const doc = iframe.contentWindow.document;
-        doc.open();
-        doc.write(`
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <meta charset="UTF-8">
-                <title>Batch Print - ${examHeading}</title>
-                <style>
-                    @page { size: ${printType === 'tabulation' ? 'A4 landscape' : 'A4 portrait'}; margin: 8mm 8mm 12mm 8mm; }
-                    * { box-sizing: border-box; }
-                    body { font-family: Arial, sans-serif; color: #000; margin: 0; padding: 0; }
-                    .class-section-page { page-break-after: always; break-after: page; }
-                    .class-section-page:last-child { page-break-after: auto; break-after: auto; }
-                    .header { margin-bottom: 8px; border-bottom: 1.5px solid #000; padding-bottom: 5px; }
-                    .header h2 { font-size: 15px; font-weight: bold; margin: 0 0 2px; text-transform: uppercase; text-align: center; }
-                    .header .estb-line { font-size: 11px; font-weight: bold; text-align: center; margin: 2px 0; }
-                    .header .date-line { font-size: 11px; font-weight: bold; text-align: right; margin-top: -15px; }
-                    .header h3 { font-size: 13px; font-weight: bold; margin: 5px 0 2px; text-transform: uppercase; text-align: center; }
-                    .meta-bar { display: flex; justify-content: space-between; font-size: 11px; font-weight: bold; border: 1.2px solid #000; padding: 4px 10px; background: #f8fafc; margin-bottom: 8px; }
-                    table { width: 100%; border-collapse: collapse; table-layout: auto; }
-                    th, td { border: 1.2px solid #000; padding: ${printType === 'tabulation' ? '4px 3px' : '5px 6px'}; font-size: ${printType === 'tabulation' ? '10px' : '11px'}; text-align: center; }
-                    th { background-color: #f1f5f9; font-weight: bold; text-transform: uppercase; }
-                    .footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 50px; padding: 0 25px; text-align: center; page-break-inside: avoid; }
-                    .sig-block { text-align: center; width: 180px; }
-                    .sig-line { width: 100%; border-top: 1.2px solid #000; margin-bottom: 4px; }
-                    .sig-title { font-size: 11px; font-weight: bold; }
-                </style>
-            </head>
-            <body>
-                ${batchHtmlPages}
-            </body>
-            </html>
-        `);
-        doc.close();
-
-        setTimeout(() => {
-            iframe.contentWindow.focus();
-            iframe.contentWindow.print();
-        }, 500);
-    };
-
-    // ========================================================
-    // BATCH EXCEL ENGINE (MULTI-SHEET WORKBOOK FOR ALL CLASSES)
-    // ========================================================
-    window.exportBatchAdmissionExcel = async function() {
-        const selectedKeys = window.getSelectedBatchSheetKeys();
-        if (selectedKeys.length === 0) {
-            showToast("Please select at least one class for batch Excel export!", "error");
-            return;
-        }
-
-        await loadSheetJS();
-        await loadAdmissionRemarksOverrides();
-
-        showToast(`Generating multi-sheet Excel for ${selectedKeys.length} class(es)...`, "info");
-
-        const printType = document.getElementById('admPrintTypeSelect')?.value || 'blank_remarks';
-        const instName = admissionSettings.institutionName || 'CANTONMENT PUBLIC SCHOOL AND COLLEGE LALMONIRHAT';
-        const instSub = admissionSettings.institutionSub || 'ESTB: 2014';
-        const examHeading = admissionSettings.examHeading || `ADMISSION RESULT - ${admissionData.year || '2027'}`;
-        const examDate = admissionData.examDate || '12 Dec 2026';
-
-        const wb = window.XLSX.utils.book_new();
-        let addedSheetsCount = 0;
-
-        for (const sheetKey of selectedKeys) {
-            const data = await window.fetchTabulatedDataForSheet(sheetKey);
-            if (!data) continue;
-
-            let list = [...data.tabulated];
-            if (printType === 'public_notice') {
-                list = list.filter(st => st.finalRemark === 'Qualified' || st.finalRemark === 'Waiting');
-            }
-            list.forEach((st, idx) => { st.printSer = idx + 1; });
-
-            if (list.length === 0) continue;
-
-            const aoa = [];
-            aoa.push([instName]);
-            aoa.push([instSub, "", "", `Date: ${examDate}`]);
-            aoa.push([examHeading]);
-            aoa.push([`Class: ${data.sh.className}`, `Version: ${data.sh.version}`, `Total Candidates: ${list.length}`]);
-            aoa.push([]);
-
-            if (printType === 'public_notice') {
-                const headers = ["Ser", "Index No", "Candidate Name", "Remarks"];
-                aoa.push(headers);
-                list.forEach(st => {
-                    aoa.push([st.printSer, st.indexNo, st.name, st.finalRemark]);
-                });
-            } else {
-                const headers = ["Ser", "Index No", "Candidate Name", "Mobile"];
-                if (printType === 'tabulation') {
-                    data.writtenSubs.forEach(s => headers.push(s.toUpperCase() + " (25)"));
-                    if (data.hasWritten) {
-                        headers.push("Written Total (100)");
-                        headers.push("80% of Written");
-                    }
-                } else {
-                    if (data.hasWritten) headers.push("Written (80%)");
-                }
-                if (data.hasViva) headers.push("Viva (20)");
-                headers.push(data.grandTotalLabel);
-                headers.push("Remarks");
-                aoa.push(headers);
-
-                list.forEach(st => {
-                    const writtenDisplay = st.isAbsent ? '' : (st.eightyPct != null ? st.eightyPct : (st.writtenSum != null ? st.writtenSum : ''));
-                    const vivaDisplay = st.isAbsent ? '' : (st.vivaScore != null ? st.vivaScore : '');
-                    const grandVal = st.isAbsent ? 'Absent' : st.grandTotal;
-                    const remVal = (printType === 'blank_remarks') ? '' : st.finalRemark;
-
-                    const row = [st.printSer, st.indexNo, st.name, st.mobile || ''];
-                    if (printType === 'tabulation') {
-                        data.writtenSubs.forEach(s => { row.push(st.scores[s] != null ? st.scores[s] : ''); });
-                        if (data.hasWritten) {
-                            row.push(st.isAbsent ? '' : (st.writtenSum != null ? st.writtenSum : ''));
-                            row.push(writtenDisplay);
-                        }
-                    } else {
-                        if (data.hasWritten) row.push(writtenDisplay);
-                    }
-                    if (data.hasViva) row.push(vivaDisplay);
-                    row.push(grandVal);
-                    row.push(remVal);
-                    aoa.push(row);
-                });
-            }
-
-            aoa.push([]);
-            aoa.push([]);
-
-            const sigs = admissionSettings.signatures || [{ title: 'Committee' }, { title: 'VP (School)' }, { title: 'Principal' }];
-            const totalCols = aoa[5] ? aoa[5].length : 5;
-            const sigLineRow = new Array(totalCols).fill("");
-            const sigTitleRow = new Array(totalCols).fill("");
-            const midCol = Math.floor(totalCols / 2);
-
-            sigLineRow[0] = "__________________________";
-            sigTitleRow[0] = sigs[0] ? sigs[0].title : "Committee";
-            sigLineRow[midCol] = "__________________________";
-            sigTitleRow[midCol] = sigs[1] ? sigs[1].title : "VP (School)";
-            sigLineRow[totalCols - 1] = "__________________________";
-            sigTitleRow[totalCols - 1] = sigs[2] ? sigs[2].title : "Principal";
-
-            aoa.push(sigLineRow);
-            aoa.push(sigTitleRow);
-
-            const ws = window.XLSX.utils.aoa_to_sheet(aoa);
-            ws['!merges'] = [
-                { s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(totalCols - 1, 3) } },
-                { s: { r: 2, c: 0 }, e: { r: 2, c: Math.max(totalCols - 1, 3) } }
-            ];
-
-            ws['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 28 }, { wch: 16 }];
-            for (let c = 4; c < totalCols; c++) ws['!cols'].push({ wch: 13 });
-
-            const tabName = (data.sh.className + " " + (data.sh.version || "")).replace(/[^a-zA-Z0-9 ]/g, '').trim().slice(0, 31) || `Class_${sheetKey}`;
-            window.XLSX.utils.book_append_sheet(wb, ws, tabName);
-            addedSheetsCount++;
-        }
-
-        if (addedSheetsCount === 0) {
-            showToast("No data to export!", "error");
-            return;
-        }
-
-        window.XLSX.writeFile(wb, `Admission_Master_AllClasses_${printType}_${admissionData.year || '2027'}.xlsx`);
-        showToast(`Master Excel workbook exported with ${addedSheetsCount} class sheet(s)!`, "success");
-    };
-
     window.onAdmissionPrintConfigChange = async function() {
         const sel = document.getElementById('admPrintClassSelect');
         const previewBox = document.getElementById('admPrintPreviewBox');
@@ -2772,8 +2461,9 @@
         const hasViva = subList.includes('Viva');
         const grandTotalLabel = hasWritten ? 'Grand Total (100)' : 'Grand Total (20)';
 
-        const isTabulationStyle = (printType === 'tabulation' || printType === 'tabulation_blank');
-        const isBlankRemarks = (printType === 'blank_remarks' || printType === 'tabulation_blank');
+        // সুনির্দিষ্ট লজিক ডিটেকশন
+        const isTabulationStyle = printType.includes('tabulation');
+        const isBlankRemarks = printType.includes('blank');
 
         const instName = admissionSettings.institutionName || 'CANTONMENT PUBLIC SCHOOL AND COLLEGE LALMONIRHAT';
         const examHeading = admissionSettings.examHeading || `ADMISSION RESULT - ${admissionData.year || '2027'}`;
@@ -2781,7 +2471,7 @@
 
         let list = [...currentTabulationData];
 
-        // ১. শুধুমাত্র Public Notice-এ এবসেন্ট ও ডিসকোয়ালিফাইড বাদ পড়বে
+        // ১. Public Notice
         if (printType === 'public_notice') {
             list = list.filter(st => st.finalRemark === 'Qualified' || st.finalRemark === 'Waiting');
             list.forEach((st, idx) => { st.printSer = idx + 1; });
@@ -2833,13 +2523,13 @@
             return;
         }
 
-        // ২. বাকি সব রিপোর্টে (Tabulation Blank, Blank Remarks, Merit, Tabulation) এবসেন্টসহ সবাই থাকবে
+        // ২. বাকি সব রিপোর্ট
         list.forEach((st, idx) => { st.printSer = idx + 1; });
 
         let reportSubTitle = '';
-        if (printType === 'tabulation_blank') reportSubTitle = 'COMPLETE TABULATION &amp; REVIEW WORKSHEET (ALL SUBJECT MARKS — BLANK REMARKS FOR AUTHORITY REVIEW)';
-        else if (printType === 'blank_remarks') reportSubTitle = 'EVALUATION &amp; REVIEW WORKSHEET (SUMMARY — BLANK REMARKS FOR MANUAL REVIEW)';
-        else if (printType === 'tabulation') reportSubTitle = 'COMPLETE TABULATION SHEET (WITH ALL SUBJECT MARKS &amp; AUTO REMARKS)';
+        if (printType === 'tabulation_blank') reportSubTitle = 'COMPLETE TABULATION SHEET (ALL SUBJECT MARKS — BLANK REMARKS FOR AUTHORITY REVIEW)';
+        else if (printType === 'blank_remarks') reportSubTitle = 'OFFICIAL REVIEW SHEET - SUMMARY (BLANK REMARKS FOR MANUAL REVIEW)';
+        else if (printType === 'tabulation') reportSubTitle = 'COMPLETE TABULATION SHEET (ALL SUBJECT MARKS &amp; AUTO REMARKS)';
         else if (printType === 'merit') reportSubTitle = 'OFFICIAL MERIT LIST (WITH MARKS &amp; AUTO REMARKS)';
 
         let previewHtml = `
@@ -2936,8 +2626,8 @@
         const hasViva = subList.includes('Viva');
         const grandTotalLabel = hasWritten ? 'Grand Total (100)' : 'Grand Total (20)';
 
-        const isTabulationStyle = (printType === 'tabulation' || printType === 'tabulation_blank');
-        const isBlankRemarks = (printType === 'blank_remarks' || printType === 'tabulation_blank');
+        const isTabulationStyle = printType.includes('tabulation');
+        const isBlankRemarks = printType.includes('blank');
 
         let list = [...currentTabulationData];
 
@@ -3060,8 +2750,9 @@
         const hasViva = subList.includes('Viva');
         const grandTotalLabel = hasWritten ? 'Grand Total (100)' : 'Grand Total (20)';
 
-        const isTabulationStyle = (printType === 'tabulation' || printType === 'tabulation_blank');
-        const isBlankRemarks = (printType === 'blank_remarks' || printType === 'tabulation_blank');
+        // সুনির্দিষ্ট লজিক ডিটেকশন
+        const isTabulationStyle = printType.includes('tabulation');
+        const isBlankRemarks = printType.includes('blank');
 
         let list = [...currentTabulationData];
 
@@ -3132,8 +2823,8 @@
         `).join('');
 
         let docSubtitle = examHeading;
-        if (printType === 'tabulation_blank') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">COMPLETE TABULATION &amp; REVIEW WORKSHEET (ALL SUBJECT MARKS — BLANK REMARKS FOR AUTHORITY REVIEW)</span>';
-        else if (printType === 'blank_remarks') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">EVALUATION &amp; REVIEW WORKSHEET (SUMMARY — BLANK REMARKS FOR MANUAL REVIEW)</span>';
+        if (printType === 'tabulation_blank') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">COMPLETE TABULATION SHEET (ALL SUBJECT MARKS — BLANK REMARKS FOR AUTHORITY REVIEW)</span>';
+        else if (printType === 'blank_remarks') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">OFFICIAL REVIEW SHEET - SUMMARY (BLANK REMARKS FOR MANUAL REVIEW)</span>';
         else if (printType === 'public_notice') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">LIST OF QUALIFIED &amp; WAITING CANDIDATES (OFFICIAL PUBLICATION)</span>';
         else if (printType === 'tabulation') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">COMPLETE TABULATION SHEET (ALL SUBJECT MARKS &amp; AUTO REMARKS)</span>';
 
@@ -3212,6 +2903,317 @@
             iframe.contentWindow.focus();
             iframe.contentWindow.print();
         }, 400);
+    };
+
+    window.executeBatchAdmissionPrint = async function() {
+        const selectedKeys = window.getSelectedBatchSheetKeys();
+        if (selectedKeys.length === 0) {
+            showToast("Please select at least one class for batch printing!", "error");
+            return;
+        }
+
+        showToast(`Preparing batch print for ${selectedKeys.length} class(es)...`, "info");
+        await loadAdmissionRemarksOverrides();
+
+        const printType = document.getElementById('admPrintTypeSelect')?.value || 'tabulation_blank';
+        const isTabulationStyle = printType.includes('tabulation');
+        const isBlankRemarks = printType.includes('blank');
+
+        const instName = admissionSettings.institutionName || 'CANTONMENT PUBLIC SCHOOL AND COLLEGE LALMONIRHAT';
+        const examHeading = admissionSettings.examHeading || `ADMISSION RESULT - ${admissionData.year || '2027'}`;
+        const examDate = admissionData.examDate || '12 Dec 2026';
+
+        const sigs = admissionSettings.signatures || [{ title: 'Committee' }, { title: 'VP (School)' }, { title: 'Principal' }];
+        const sigsHtml = sigs.map(s => `
+            <div class="sig-block">
+                <div class="sig-line"></div>
+                <div class="sig-title">${s.title}</div>
+            </div>
+        `).join('');
+
+        let batchHtmlPages = '';
+
+        for (const sheetKey of selectedKeys) {
+            const data = await window.fetchTabulatedDataForSheet(sheetKey);
+            if (!data) continue;
+
+            let list = [...data.tabulated];
+            if (printType === 'public_notice') {
+                list = list.filter(st => st.finalRemark === 'Qualified' || st.finalRemark === 'Waiting');
+            }
+            list.forEach((st, idx) => { st.printSer = idx + 1; });
+
+            if (list.length === 0) continue;
+
+            let rowsHtml = '';
+            if (printType === 'public_notice') {
+                list.forEach(st => {
+                    rowsHtml += `
+                        <tr>
+                            <td style="text-align:center; font-weight:bold;">${st.printSer}</td>
+                            <td style="text-align:center; font-weight:bold;">${st.indexNo}</td>
+                            <td style="text-align:left; padding-left:16px; font-weight:bold;">${st.name}</td>
+                            <td style="text-align:center; font-weight:bold;">${st.finalRemark}</td>
+                        </tr>
+                    `;
+                });
+            } else {
+                list.forEach(st => {
+                    const writtenDisplay = st.isAbsent ? '—' : (st.eightyPct != null ? st.eightyPct.toFixed(1) : (st.writtenSum != null ? st.writtenSum : '—'));
+                    const vivaDisplay = st.isAbsent ? '—' : (st.vivaScore != null ? st.vivaScore : '—');
+                    const grandDisplay = st.isAbsent ? 'Absent' : st.grandTotal.toFixed(1);
+                    const remDisplay = isBlankRemarks ? '' : st.finalRemark;
+
+                    rowsHtml += `
+                        <tr>
+                            <td style="text-align:center; font-weight:bold;">${st.printSer}</td>
+                            <td style="text-align:center; font-weight:bold;">${st.indexNo}</td>
+                            <td style="text-align:left; padding-left:12px; font-weight:600;">${st.name}</td>
+                            <td style="text-align:center;">${st.mobile || '—'}</td>
+                            ${isTabulationStyle ? data.writtenSubs.map(s => `<td style="text-align:center;">${st.scores[s] != null ? st.scores[s] : '—'}</td>`).join('') : ''}
+                            ${isTabulationStyle && data.hasWritten ? `<td style="text-align:center; font-weight:bold;">${st.writtenSum != null ? st.writtenSum : '—'}</td><td style="text-align:center; font-weight:bold;">${st.eightyPct != null ? st.eightyPct.toFixed(1) : '—'}</td>` : ''}
+                            ${!isTabulationStyle && data.hasWritten ? `<td style="text-align:center; font-weight:bold;">${writtenDisplay}</td>` : ''}
+                            ${data.hasViva ? `<td style="text-align:center; font-weight:bold;">${vivaDisplay}</td>` : ''}
+                            <td style="text-align:center; font-weight:bold; font-size:12px;">${grandDisplay}</td>
+                            <td style="text-align:center; font-weight:bold; min-width:85px; height:24px;">${remDisplay}</td>
+                        </tr>
+                    `;
+                });
+            }
+
+            let docSubtitle = examHeading;
+            if (printType === 'tabulation_blank') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">COMPLETE TABULATION SHEET (ALL SUBJECT MARKS — BLANK REMARKS FOR AUTHORITY REVIEW)</span>';
+            else if (printType === 'blank_remarks') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">OFFICIAL REVIEW SHEET - SUMMARY (BLANK REMARKS FOR MANUAL REVIEW)</span>';
+            else if (printType === 'public_notice') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">LIST OF QUALIFIED &amp; WAITING CANDIDATES (OFFICIAL PUBLICATION)</span>';
+            else if (printType === 'tabulation') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">COMPLETE TABULATION SHEET (ALL SUBJECT MARKS &amp; AUTO REMARKS)</span>';
+
+            const tableTheadHtml = (printType === 'public_notice') ? `
+                <tr>
+                    <th style="width:10%; text-align:center;">SER</th>
+                    <th style="width:20%; text-align:center;">INDEX NO</th>
+                    <th style="text-align:left; padding-left:16px;">CANDIDATE NAME</th>
+                    <th style="width:22%; text-align:center;">REMARKS</th>
+                </tr>
+            ` : `
+                <tr>
+                    <th style="width:7%;">Ser</th>
+                    <th style="width:12%;">Index No</th>
+                    <th style="text-align:left; padding-left:12px;">Candidate Name</th>
+                    <th style="width:14%;">Mobile</th>
+                    ${isTabulationStyle ? data.writtenSubs.map(s => `<th>${s.toUpperCase()} (25)</th>`).join('') : ''}
+                    ${isTabulationStyle && data.hasWritten ? '<th>Written (100)</th><th>80%</th>' : ''}
+                    ${!isTabulationStyle && data.hasWritten ? '<th style="width:12%;">Written (80%)</th>' : ''}
+                    ${data.hasViva ? '<th style="width:10%;">Viva (20)</th>' : ''}
+                    <th style="${!isTabulationStyle ? 'width:13%;' : ''}">${data.grandTotalLabel}</th>
+                    <th style="width:${isBlankRemarks ? '14%' : '11%'};">Remarks</th>
+                </tr>
+            `;
+
+            batchHtmlPages += `
+                <div class="class-section-page">
+                    <div class="header">
+                        <h2>${instName}</h2>
+                        <div class="estb-line">ESTB: 2014</div>
+                        <div class="date-line">Date: ${examDate}</div>
+                        <h3>${docSubtitle}</h3>
+                    </div>
+                    <div class="meta-bar">
+                        <div>Class: <strong>${data.sh.className}</strong></div>
+                        <div>Version: <strong>${data.sh.version}</strong></div>
+                        <div>Total Candidates: <strong>${list.length}</strong></div>
+                    </div>
+                    <table>
+                        <thead>${tableTheadHtml}</thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                    <div class="footer">${sigsHtml}</div>
+                </div>
+            `;
+        }
+
+        if (!batchHtmlPages) {
+            showToast("No printable candidates found in selected classes!", "error");
+            return;
+        }
+
+        const oldIframe = document.getElementById('adm-print-frame');
+        if (oldIframe) oldIframe.remove();
+
+        const iframe = document.createElement('iframe');
+        iframe.id = 'adm-print-frame';
+        iframe.style.cssText = 'position:fixed; left:-9999px; top:-9999px; width:210mm; height:297mm; border:none;';
+        document.body.appendChild(iframe);
+
+        const doc = iframe.contentWindow.document;
+        doc.open();
+        doc.write(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <title>Batch Print - ${examHeading}</title>
+                <style>
+                    @page { size: ${isTabulationStyle ? 'A4 landscape' : 'A4 portrait'}; margin: 8mm 8mm 12mm 8mm; }
+                    * { box-sizing: border-box; }
+                    body { font-family: Arial, sans-serif; color: #000; margin: 0; padding: 0; }
+                    .class-section-page { page-break-after: always; break-after: page; }
+                    .class-section-page:last-child { page-break-after: auto; break-after: auto; }
+                    .header { margin-bottom: 8px; border-bottom: 1.5px solid #000; padding-bottom: 5px; }
+                    .header h2 { font-size: 15px; font-weight: bold; margin: 0 0 2px; text-transform: uppercase; text-align: center; }
+                    .header .estb-line { font-size: 11px; font-weight: bold; text-align: center; margin: 2px 0; }
+                    .header .date-line { font-size: 11px; font-weight: bold; text-align: right; margin-top: -15px; }
+                    .header h3 { font-size: 13px; font-weight: bold; margin: 5px 0 2px; text-transform: uppercase; text-align: center; }
+                    .meta-bar { display: flex; justify-content: space-between; font-size: 11px; font-weight: bold; border: 1.2px solid #000; padding: 4px 10px; background: #f8fafc; margin-bottom: 8px; }
+                    table { width: 100%; border-collapse: collapse; table-layout: auto; }
+                    th, td { border: 1.2px solid #000; padding: ${isTabulationStyle ? '4px 3px' : '5px 6px'}; font-size: ${isTabulationStyle ? '10px' : '11px'}; text-align: center; }
+                    th { background-color: #f1f5f9; font-weight: bold; text-transform: uppercase; }
+                    .footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 50px; padding: 0 25px; text-align: center; page-break-inside: avoid; }
+                    .sig-block { text-align: center; width: 180px; }
+                    .sig-line { width: 100%; border-top: 1.2px solid #000; margin-bottom: 4px; }
+                    .sig-title { font-size: 11px; font-weight: bold; }
+                </style>
+            </head>
+            <body>
+                ${batchHtmlPages}
+            </body>
+            </html>
+        `);
+        doc.close();
+
+        setTimeout(() => {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+        }, 500);
+    };
+
+    window.exportBatchAdmissionExcel = async function() {
+        const selectedKeys = window.getSelectedBatchSheetKeys();
+        if (selectedKeys.length === 0) {
+            showToast("Please select at least one class for batch Excel export!", "error");
+            return;
+        }
+
+        await loadSheetJS();
+        await loadAdmissionRemarksOverrides();
+
+        showToast(`Generating multi-sheet Excel for ${selectedKeys.length} class(es)...`, "info");
+
+        const printType = document.getElementById('admPrintTypeSelect')?.value || 'tabulation_blank';
+        const isTabulationStyle = printType.includes('tabulation');
+        const isBlankRemarks = printType.includes('blank');
+
+        const instName = admissionSettings.institutionName || 'CANTONMENT PUBLIC SCHOOL AND COLLEGE LALMONIRHAT';
+        const instSub = admissionSettings.institutionSub || 'ESTB: 2014';
+        const examHeading = admissionSettings.examHeading || `ADMISSION RESULT - ${admissionData.year || '2027'}`;
+        const examDate = admissionData.examDate || '12 Dec 2026';
+
+        const wb = window.XLSX.utils.book_new();
+        let addedSheetsCount = 0;
+
+        for (const sheetKey of selectedKeys) {
+            const data = await window.fetchTabulatedDataForSheet(sheetKey);
+            if (!data) continue;
+
+            let list = [...data.tabulated];
+            if (printType === 'public_notice') {
+                list = list.filter(st => st.finalRemark === 'Qualified' || st.finalRemark === 'Waiting');
+            }
+            list.forEach((st, idx) => { st.printSer = idx + 1; });
+
+            if (list.length === 0) continue;
+
+            const aoa = [];
+            aoa.push([instName]);
+            aoa.push([instSub, "", "", `Date: ${examDate}`]);
+            aoa.push([examHeading]);
+            aoa.push([`Class: ${data.sh.className}`, `Version: ${data.sh.version}`, `Total Candidates: ${list.length}`]);
+            aoa.push([]);
+
+            if (printType === 'public_notice') {
+                const headers = ["Ser", "Index No", "Candidate Name", "Remarks"];
+                aoa.push(headers);
+                list.forEach(st => {
+                    aoa.push([st.printSer, st.indexNo, st.name, st.finalRemark]);
+                });
+            } else {
+                const headers = ["Ser", "Index No", "Candidate Name", "Mobile"];
+                if (isTabulationStyle) {
+                    data.writtenSubs.forEach(s => headers.push(s.toUpperCase() + " (25)"));
+                    if (data.hasWritten) {
+                        headers.push("Written Total (100)");
+                        headers.push("80% of Written");
+                    }
+                } else {
+                    if (data.hasWritten) headers.push("Written (80%)");
+                }
+                if (data.hasViva) headers.push("Viva (20)");
+                headers.push(data.grandTotalLabel);
+                headers.push("Remarks");
+                aoa.push(headers);
+
+                list.forEach(st => {
+                    const writtenDisplay = st.isAbsent ? '' : (st.eightyPct != null ? st.eightyPct : (st.writtenSum != null ? st.writtenSum : ''));
+                    const vivaDisplay = st.isAbsent ? '' : (st.vivaScore != null ? st.vivaScore : '');
+                    const grandVal = st.isAbsent ? 'Absent' : st.grandTotal;
+                    const remVal = isBlankRemarks ? '' : st.finalRemark;
+
+                    const row = [st.printSer, st.indexNo, st.name, st.mobile || ''];
+                    if (isTabulationStyle) {
+                        data.writtenSubs.forEach(s => { row.push(st.scores[s] != null ? st.scores[s] : ''); });
+                        if (data.hasWritten) {
+                            row.push(st.isAbsent ? '' : (st.writtenSum != null ? st.writtenSum : ''));
+                            row.push(writtenDisplay);
+                        }
+                    } else {
+                        if (data.hasWritten) row.push(writtenDisplay);
+                    }
+                    if (data.hasViva) row.push(vivaDisplay);
+                    row.push(grandVal);
+                    row.push(remVal);
+                    aoa.push(row);
+                });
+            }
+
+            aoa.push([]);
+            aoa.push([]);
+
+            const sigs = admissionSettings.signatures || [{ title: 'Committee' }, { title: 'VP (School)' }, { title: 'Principal' }];
+            const totalCols = aoa[5] ? aoa[5].length : 5;
+            const sigLineRow = new Array(totalCols).fill("");
+            const sigTitleRow = new Array(totalCols).fill("");
+            const midCol = Math.floor(totalCols / 2);
+
+            sigLineRow[0] = "__________________________";
+            sigTitleRow[0] = sigs[0] ? sigs[0].title : "Committee";
+            sigLineRow[midCol] = "__________________________";
+            sigTitleRow[midCol] = sigs[1] ? sigs[1].title : "VP (School)";
+            sigLineRow[totalCols - 1] = "__________________________";
+            sigTitleRow[totalCols - 1] = sigs[2] ? sigs[2].title : "Principal";
+
+            aoa.push(sigLineRow);
+            aoa.push(sigTitleRow);
+
+            const ws = window.XLSX.utils.aoa_to_sheet(aoa);
+            ws['!merges'] = [
+                { s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(totalCols - 1, 3) } },
+                { s: { r: 2, c: 0 }, e: { r: 2, c: Math.max(totalCols - 1, 3) } }
+            ];
+
+            ws['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 28 }, { wch: 16 }];
+            for (let c = 4; c < totalCols; c++) ws['!cols'].push({ wch: 13 });
+
+            const tabName = (data.sh.className + " " + (data.sh.version || "")).replace(/[^a-zA-Z0-9 ]/g, '').trim().slice(0, 31) || `Class_${sheetKey}`;
+            window.XLSX.utils.book_append_sheet(wb, ws, tabName);
+            addedSheetsCount++;
+        }
+
+        if (addedSheetsCount === 0) {
+            showToast("No data to export!", "error");
+            return;
+        }
+
+        window.XLSX.writeFile(wb, `Admission_Master_AllClasses_${printType}_${admissionData.year || '2027'}.xlsx`);
+        showToast(`Master Excel workbook exported with ${addedSheetsCount} class sheet(s)!`, "success");
     };
 
     // TAB 6 SETTINGS & SIGNATURES ENGINE
