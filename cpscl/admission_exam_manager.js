@@ -2284,7 +2284,7 @@
 
     
     // ========================================================
-    // TAB 7: ADMISSION EXAM & CLASS LOCK ENGINE
+    // TAB 7: ADMISSION EXAM & CLASS LOCK ENGINE (100% AUTHORIZED CLOUD PATHS)
     // ========================================================
     let admLockCache = {};
 
@@ -2298,8 +2298,16 @@
 
         const year = admissionData.year || '2027';
         try {
-            const res = await fetch(`${FIREBASE_BASE_URL}/cpscl_admission_lock_status/${year}.json`);
-            admLockCache = (res && res.ok) ? ((await res.json()) || {}) : {};
+            const [res1, res2] = await Promise.all([
+                fetch(`${FIREBASE_BASE_URL}/admission_teacher_assignments/${year}/_lockStatus.json`).catch(() => null),
+                fetch(`${FIREBASE_BASE_URL}/cpscl_admission_exams/${year}/lockStatus.json`).catch(() => null)
+            ]);
+            let cloudLock = {};
+            if (res1 && res1.ok) cloudLock = (await res1.json()) || {};
+            if (!cloudLock || Object.keys(cloudLock).length === 0) {
+                if (res2 && res2.ok) cloudLock = (await res2.json()) || {};
+            }
+            admLockCache = cloudLock || {};
         } catch (e) {
             admLockCache = {};
         }
@@ -2394,12 +2402,19 @@
         const year = admissionData.year || '2027';
         admLockCache[sheetKey] = lockState;
         try {
-            await fetch(`${FIREBASE_BASE_URL}/cpscl_admission_lock_status/${year}/${sheetKey}.json`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(lockState)
-            });
-            showToast(lockState ? `Locked ${sheetKey} successfully!` : `Unlocked ${sheetKey}!`, lockState ? "error" : "success");
+            await Promise.all([
+                fetch(`${FIREBASE_BASE_URL}/admission_teacher_assignments/${year}/_lockStatus/${sheetKey}.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(lockState)
+                }),
+                fetch(`${FIREBASE_BASE_URL}/cpscl_admission_exams/${year}/lockStatus/${sheetKey}.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(lockState)
+                }).catch(() => {})
+            ]);
+            showToast(lockState ? `Locked ${sheetKey} permanently!` : `Unlocked ${sheetKey}!`, lockState ? "error" : "success");
             await window.renderAdmissionLockView();
         } catch (e) {
             showToast("Failed to update lock state: " + e.message, "error");
@@ -2412,7 +2427,12 @@
         admLockCache._global = lockState;
         try {
             await Promise.all([
-                fetch(`${FIREBASE_BASE_URL}/cpscl_admission_lock_status/${year}/_global.json`, {
+                fetch(`${FIREBASE_BASE_URL}/admission_teacher_assignments/${year}/_lockStatus/_global.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(lockState)
+                }),
+                fetch(`${FIREBASE_BASE_URL}/cpscl_admission_exams/${year}/lockStatus/_global.json`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(lockState)
