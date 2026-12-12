@@ -351,13 +351,33 @@
                             <div>
                                 <span><i class="fa-solid fa-user-check" style="color:#2563eb;"></i> Teacher Assignment &amp; Duty Roster</span>
                                 <div style="font-size:0.8rem; color:#64748b; font-weight:600; margin-top:3px;">
-                                    Assign designated teachers and configure full marks (Default Viva: 20, Written: 20 each)
+                                    Assign designated teachers and configure full marks (Default Viva: 20, Written: 25 each)
                                 </div>
                             </div>
                             <button type="button" class="adm-btn-submit" id="admSaveDutiesBtn" onclick="window.saveAdmissionDutyAssignments()">
                                 <i class="fa-solid fa-cloud-arrow-up"></i> Publish Duties to Teachers
                             </button>
                         </div>
+
+                        <!-- Dynamic Coordinator Box -->
+                        <div style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:14px; padding:14px 18px; margin-top:14px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+                            <div>
+                                <strong style="color:#0f172a; font-size:0.95rem; display:flex; align-items:center; gap:8px;">
+                                    <i class="fa-solid fa-tower-broadcast" style="color:#2563eb;"></i> সার্বিক পরীক্ষা মনিটরিং ইন-চার্জ (Monitoring In-Charge)
+                                </strong>
+                                <div style="font-size:0.8rem; color:#64748b; font-weight:600; margin-top:3px;">
+                                    মনোনীত শিক্ষক তাঁর শিক্ষক পোর্টাল থেকে সকল বিষয়ের খাতা ও লাইভ অগ্রগতি মনিটরিং করতে পারবেন।
+                                </div>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:6px; min-width:320px;">
+                                <input type="text" list="adm-teachers-global-datalist" id="admCoordinatorSearch" class="adm-control" placeholder="Select Teacher by Name / ID..." style="height:38px; font-size:0.85rem;" oninput="window.onCoordinatorSearch(this)" onchange="window.onCoordinatorSearch(this)">
+                                <input type="hidden" id="admCoordinatorTid" value="">
+                                <button type="button" onclick="window.clearCoordinatorTeacher()" title="Clear selection" style="width:34px; height:34px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; cursor:pointer; color:#94a3b8; display:flex; align-items:center; justify-content:center;">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        </div>
+
                         <div style="overflow-x:auto; border:1.5px solid #eef2f5; border-radius:12px;">
                             <table class="adm-table">
                                 <thead>
@@ -830,6 +850,38 @@
         const teachers = await loadAdmissionTeachers();
         await loadExistingAdmissionDuties();
 
+        try {
+            const year = admissionData.year || '2027';
+            const cRes = await fetch(`${FIREBASE_BASE_URL}/admission_coordinator/${year}.json`).catch(() => null);
+            if (cRes && cRes.ok) {
+                const cData = await cRes.json();
+                if (cData && cData.teacherId) {
+                    const cTeacher = teachers.find(t => t.tid === cData.teacherId);
+                    const cInp = document.getElementById('admCoordinatorSearch');
+                    const cHid = document.getElementById('admCoordinatorTid');
+                    if (cInp) cInp.value = cTeacher ? `${cTeacher.name} (${cTeacher.tid})` : `${cData.teacherName} (${cData.teacherId})`;
+                    if (cHid) cHid.value = cData.teacherId;
+                }
+            }
+        } catch (e) {}
+
+        window.onCoordinatorSearch = function(inputEl) {
+            const val = inputEl.value.trim();
+            const hiddenIdEl = document.getElementById('admCoordinatorTid');
+            if (!hiddenIdEl) return;
+            const teachers = admTeacherCache || [];
+            const matched = teachers.find(t => `${t.name} (${t.tid})`.toLowerCase() === val.toLowerCase() || t.tid.toLowerCase() === val.toLowerCase() || t.name.toLowerCase() === val.toLowerCase());
+            if (matched) hiddenIdEl.value = matched.tid;
+            else if (!val) hiddenIdEl.value = '';
+        };
+
+        window.clearCoordinatorTeacher = function() {
+            const cInp = document.getElementById('admCoordinatorSearch');
+            const cHid = document.getElementById('admCoordinatorTid');
+            if (cInp) cInp.value = '';
+            if (cHid) cHid.value = '';
+        };
+
         let datalistEl = document.getElementById('adm-teachers-global-datalist');
         if (!datalistEl) {
             datalistEl = document.createElement('datalist');
@@ -1002,6 +1054,22 @@
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(dutyPayload)
+            });
+
+            // Save Designated Monitoring In-Charge
+            const coordTid = document.getElementById('admCoordinatorTid')?.value.trim();
+            const coordTeacher = teachers.find(t => t.tid === coordTid);
+            const coordPayload = coordTid ? {
+                teacherId: coordTid,
+                teacherName: coordTeacher?.name || '',
+                teacherMobile: coordTeacher?.mobile || '',
+                assignedAt: new Date().toISOString()
+            } : null;
+
+            await fetch(`${FIREBASE_BASE_URL}/admission_coordinator/${year}.json`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(coordPayload)
             });
 
             const examMeta = {
