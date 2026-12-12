@@ -535,10 +535,11 @@
                             <div>
                                 <label style="font-size:0.82rem; font-weight:700; color:#334155; display:block; margin-bottom:5px;">Document Format *</label>
                                 <select id="admPrintTypeSelect" class="adm-control" onchange="window.onAdmissionPrintConfigChange()">
-    <option value="blank_remarks" selected>Official Review Sheet (Blank Remarks — For Authority Manual Signature/Review)</option>
+    <option value="tabulation_blank" selected>Complete Tabulation Sheet (All Subject Marks — Blank Remarks for Authority)</option>
+    <option value="blank_remarks">Official Review Sheet - Summary (Blank Remarks — For Authority Review)</option>
     <option value="public_notice">Official Public Notice (Ser, Index, Candidate Name, Remarks — Qualified &amp; Waiting Only)</option>
     <option value="merit">Official Merit List (With Marks, Mobile &amp; Absents — Notice Board)</option>
-    <option value="tabulation">Complete Tabulation Sheet (All Subject Marks &amp; Absents)</option>
+    <option value="tabulation">Complete Tabulation Sheet (All Subject Marks &amp; Auto Remarks)</option>
 </select>
                             </div>
                             <div>
@@ -2763,7 +2764,7 @@
 
         await loadAdmissionRemarksOverrides();
         await loadAndRenderTabulationSheet(sheetKey);
-        const printType = document.getElementById('admPrintTypeSelect')?.value || 'blank_remarks';
+        const printType = document.getElementById('admPrintTypeSelect')?.value || 'tabulation_blank';
 
         const subList = getSubjectsForClass(sh.className, sh.version);
         const writtenSubs = subList.filter(s => s.toLowerCase() !== 'viva');
@@ -2771,13 +2772,16 @@
         const hasViva = subList.includes('Viva');
         const grandTotalLabel = hasWritten ? 'Grand Total (100)' : 'Grand Total (20)';
 
+        const isTabulationStyle = (printType === 'tabulation' || printType === 'tabulation_blank');
+        const isBlankRemarks = (printType === 'blank_remarks' || printType === 'tabulation_blank');
+
         const instName = admissionSettings.institutionName || 'CANTONMENT PUBLIC SCHOOL AND COLLEGE LALMONIRHAT';
         const examHeading = admissionSettings.examHeading || `ADMISSION RESULT - ${admissionData.year || '2027'}`;
         const examDate = admissionData.examDate || '12 Dec 2026';
 
         let list = [...currentTabulationData];
 
-        // ১. শুধুমাত্র Public Notice-এ এবসেন্ট ও ডিসকোয়ালিফাইড বাদ পড়বে
+        // ১. শুধুমাত্র Public Notice-এ এবসেন্ট ও ডিসকোয়ালিফাইড বাদ পড়বে
         if (printType === 'public_notice') {
             list = list.filter(st => st.finalRemark === 'Qualified' || st.finalRemark === 'Waiting');
             list.forEach((st, idx) => { st.printSer = idx + 1; });
@@ -2829,8 +2833,14 @@
             return;
         }
 
-        // ২. বাকি সব রিপোর্টে (Blank Remarks, Merit, Tabulation) এবসেন্টসহ সবাই থাকবে
+        // ২. বাকি সব রিপোর্টে (Tabulation Blank, Blank Remarks, Merit, Tabulation) এবসেন্টসহ সবাই থাকবে
         list.forEach((st, idx) => { st.printSer = idx + 1; });
+
+        let reportSubTitle = '';
+        if (printType === 'tabulation_blank') reportSubTitle = 'COMPLETE TABULATION &amp; REVIEW WORKSHEET (ALL SUBJECT MARKS — BLANK REMARKS FOR AUTHORITY REVIEW)';
+        else if (printType === 'blank_remarks') reportSubTitle = 'EVALUATION &amp; REVIEW WORKSHEET (SUMMARY — BLANK REMARKS FOR MANUAL REVIEW)';
+        else if (printType === 'tabulation') reportSubTitle = 'COMPLETE TABULATION SHEET (WITH ALL SUBJECT MARKS &amp; AUTO REMARKS)';
+        else if (printType === 'merit') reportSubTitle = 'OFFICIAL MERIT LIST (WITH MARKS &amp; AUTO REMARKS)';
 
         let previewHtml = `
             <div style="border-bottom:1.5px solid #0f172a; padding-bottom:8px; margin-bottom:14px;">
@@ -2838,7 +2848,7 @@
                 <div style="text-align:center; font-size:0.78rem; font-weight:700; color:#64748b; margin-top:2px;">ESTB: 2014</div>
                 <div style="text-align:right; font-size:0.78rem; font-weight:700; color:#334155; margin-top:-14px;">Date: ${examDate}</div>
                 <div style="text-align:center; font-size:0.92rem; font-weight:800; color:#059669; text-transform:uppercase; margin-top:4px;">${examHeading}</div>
-                ${printType === 'blank_remarks' ? '<div style="text-align:center; font-size:0.8rem; font-weight:700; color:#475569; margin-top:2px;">EVALUATION &amp; REVIEW WORKSHEET (BLANK REMARKS FOR MANUAL REVIEW)</div>' : ''}
+                <div style="text-align:center; font-size:0.8rem; font-weight:700; color:#475569; margin-top:2px;">${reportSubTitle}</div>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #cbd5e1; padding:6px 14px; border-radius:8px; margin-bottom:12px; font-size:0.82rem; font-weight:700;">
                 <div>Class: <strong>${sh.className}</strong></div>
@@ -2852,12 +2862,12 @@
                         <th style="width:100px;">INDEX NO</th>
                         <th>CANDIDATE NAME</th>
                         <th>MOBILE</th>
-                        ${printType === 'tabulation' ? writtenSubs.map(s => `<th style="text-align:center;">${s.toUpperCase()} (25)</th>`).join('') : ''}
-                        ${printType === 'tabulation' && hasWritten ? '<th style="text-align:center;">Written (100)</th><th style="text-align:center;">80%</th>' : ''}
-                        ${(printType === 'merit' || printType === 'blank_remarks') && hasWritten ? '<th style="text-align:center;">Written (80%)</th>' : ''}
+                        ${isTabulationStyle ? writtenSubs.map(s => `<th style="text-align:center;">${s.toUpperCase()} (25)</th>`).join('') : ''}
+                        ${isTabulationStyle && hasWritten ? '<th style="text-align:center;">Written (100)</th><th style="text-align:center;">80%</th>' : ''}
+                        ${!isTabulationStyle && hasWritten ? '<th style="text-align:center;">Written (80%)</th>' : ''}
                         ${hasViva ? '<th style="text-align:center;">Viva (20)</th>' : ''}
                         <th style="text-align:center; font-weight:800; color:#059669;">${grandTotalLabel}</th>
-                        <th style="text-align:center; width:${printType === 'blank_remarks' ? '120px' : '95px'};">REMARKS</th>
+                        <th style="text-align:center; width:${isBlankRemarks ? '120px' : '95px'};">REMARKS</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -2867,7 +2877,7 @@
                         const grandDisplay = st.isAbsent ? '<span style="color:#ef4444; font-weight:700;">Absent</span>' : st.grandTotal.toFixed(1);
 
                         let remarkCell = '';
-                        if (printType === 'blank_remarks') {
+                        if (isBlankRemarks) {
                             remarkCell = '';
                         } else {
                             let remarkColor = '#059669', remarkBg = '#ecfdf5', remarkBorder = '#a7f3d0';
@@ -2887,9 +2897,9 @@
                             <td><strong>${st.indexNo}</strong></td>
                             <td><strong style="color:#0f172a;">${st.name}</strong></td>
                             <td><span style="color:#64748b; font-weight:600;">${st.mobile || '—'}</span></td>
-                            ${printType === 'tabulation' ? writtenSubs.map(s => `<td style="text-align:center; font-weight:700;">${st.scores[s] != null ? st.scores[s] : '—'}</td>`).join('') : ''}
-                            ${printType === 'tabulation' && hasWritten ? `<td style="text-align:center; font-weight:800;">${st.writtenSum != null ? st.writtenSum : '—'}</td><td style="text-align:center; font-weight:800; color:#2563eb;">${st.eightyPct != null ? st.eightyPct.toFixed(1) : '—'}</td>` : ''}
-                            ${(printType === 'merit' || printType === 'blank_remarks') && hasWritten ? `<td style="text-align:center; font-weight:700;">${writtenDisplay}</td>` : ''}
+                            ${isTabulationStyle ? writtenSubs.map(s => `<td style="text-align:center; font-weight:700;">${st.scores[s] != null ? st.scores[s] : '—'}</td>`).join('') : ''}
+                            ${isTabulationStyle && hasWritten ? `<td style="text-align:center; font-weight:800;">${st.writtenSum != null ? st.writtenSum : '—'}</td><td style="text-align:center; font-weight:800; color:#2563eb;">${st.eightyPct != null ? st.eightyPct.toFixed(1) : '—'}</td>` : ''}
+                            ${!isTabulationStyle && hasWritten ? `<td style="text-align:center; font-weight:700;">${writtenDisplay}</td>` : ''}
                             ${hasViva ? `<td style="text-align:center; font-weight:800;">${vivaDisplay}</td>` : ''}
                             <td style="text-align:center; font-weight:800; color:#059669; font-size:0.95rem;">${grandDisplay}</td>
                             <td style="text-align:center;">${remarkCell}</td>
@@ -2918,13 +2928,16 @@
         if (!sh) return;
 
         await loadSheetJS();
-        const printType = document.getElementById('admPrintTypeSelect')?.value || 'blank_remarks';
+        const printType = document.getElementById('admPrintTypeSelect')?.value || 'tabulation_blank';
 
         const subList = getSubjectsForClass(sh.className, sh.version);
         const writtenSubs = subList.filter(s => s.toLowerCase() !== 'viva');
         const hasWritten = writtenSubs.length > 0;
         const hasViva = subList.includes('Viva');
         const grandTotalLabel = hasWritten ? 'Grand Total (100)' : 'Grand Total (20)';
+
+        const isTabulationStyle = (printType === 'tabulation' || printType === 'tabulation_blank');
+        const isBlankRemarks = (printType === 'blank_remarks' || printType === 'tabulation_blank');
 
         let list = [...currentTabulationData];
 
@@ -2958,7 +2971,7 @@
             });
         } else {
             const headers = ["Ser", "Index No", "Candidate Name", "Mobile"];
-            if (printType === 'tabulation') {
+            if (isTabulationStyle) {
                 writtenSubs.forEach(s => headers.push(s.toUpperCase() + " (25)"));
                 if (hasWritten) {
                     headers.push("Written Total (100)");
@@ -2976,10 +2989,10 @@
                 const writtenDisplay = st.isAbsent ? '' : (st.eightyPct != null ? st.eightyPct : (st.writtenSum != null ? st.writtenSum : ''));
                 const vivaDisplay = st.isAbsent ? '' : (st.vivaScore != null ? st.vivaScore : '');
                 const grandVal = st.isAbsent ? 'Absent' : st.grandTotal;
-                const remVal = (printType === 'blank_remarks') ? '' : st.finalRemark;
+                const remVal = isBlankRemarks ? '' : st.finalRemark;
 
                 const row = [st.printSer, st.indexNo, st.name, st.mobile || ''];
-                if (printType === 'tabulation') {
+                if (isTabulationStyle) {
                     writtenSubs.forEach(s => { row.push(st.scores[s] != null ? st.scores[s] : ''); });
                     if (hasWritten) {
                         row.push(st.isAbsent ? '' : (st.writtenSum != null ? st.writtenSum : ''));
@@ -3040,12 +3053,15 @@
         const sh = (admissionData.sheets || {})[sheetKey];
         if (!sh) return;
 
-        const printType = document.getElementById('admPrintTypeSelect')?.value || 'blank_remarks';
+        const printType = document.getElementById('admPrintTypeSelect')?.value || 'tabulation_blank';
         const subList = getSubjectsForClass(sh.className, sh.version);
         const writtenSubs = subList.filter(s => s.toLowerCase() !== 'viva');
         const hasWritten = writtenSubs.length > 0;
         const hasViva = subList.includes('Viva');
         const grandTotalLabel = hasWritten ? 'Grand Total (100)' : 'Grand Total (20)';
+
+        const isTabulationStyle = (printType === 'tabulation' || printType === 'tabulation_blank');
+        const isBlankRemarks = (printType === 'blank_remarks' || printType === 'tabulation_blank');
 
         let list = [...currentTabulationData];
 
@@ -3084,7 +3100,7 @@
                 const writtenDisplay = st.isAbsent ? '—' : (st.eightyPct != null ? st.eightyPct.toFixed(1) : (st.writtenSum != null ? st.writtenSum : '—'));
                 const vivaDisplay = st.isAbsent ? '—' : (st.vivaScore != null ? st.vivaScore : '—');
                 const grandDisplay = st.isAbsent ? 'Absent' : st.grandTotal.toFixed(1);
-                const remDisplay = (printType === 'blank_remarks') ? '' : st.finalRemark;
+                const remDisplay = isBlankRemarks ? '' : st.finalRemark;
 
                 rowsHtml += `
                     <tr>
@@ -3092,9 +3108,9 @@
                         <td style="text-align:center; font-weight:bold;">${st.indexNo}</td>
                         <td style="text-align:left; padding-left:12px; font-weight:600;">${st.name}</td>
                         <td style="text-align:center;">${st.mobile || '—'}</td>
-                        ${printType === 'tabulation' ? writtenSubs.map(s => `<td style="text-align:center;">${st.scores[s] != null ? st.scores[s] : '—'}</td>`).join('') : ''}
-                        ${printType === 'tabulation' && hasWritten ? `<td style="text-align:center; font-weight:bold;">${st.writtenSum != null ? st.writtenSum : '—'}</td><td style="text-align:center; font-weight:bold;">${st.eightyPct != null ? st.eightyPct.toFixed(1) : '—'}</td>` : ''}
-                        ${(printType === 'merit' || printType === 'blank_remarks') && hasWritten ? `<td style="text-align:center; font-weight:bold;">${writtenDisplay}</td>` : ''}
+                        ${isTabulationStyle ? writtenSubs.map(s => `<td style="text-align:center;">${st.scores[s] != null ? st.scores[s] : '—'}</td>`).join('') : ''}
+                        ${isTabulationStyle && hasWritten ? `<td style="text-align:center; font-weight:bold;">${st.writtenSum != null ? st.writtenSum : '—'}</td><td style="text-align:center; font-weight:bold;">${st.eightyPct != null ? st.eightyPct.toFixed(1) : '—'}</td>` : ''}
+                        ${!isTabulationStyle && hasWritten ? `<td style="text-align:center; font-weight:bold;">${writtenDisplay}</td>` : ''}
                         ${hasViva ? `<td style="text-align:center; font-weight:bold;">${vivaDisplay}</td>` : ''}
                         <td style="text-align:center; font-weight:bold; font-size:12px;">${grandDisplay}</td>
                         <td style="text-align:center; font-weight:bold; min-width:85px; height:24px;">${remDisplay}</td>
@@ -3116,8 +3132,10 @@
         `).join('');
 
         let docSubtitle = examHeading;
-        if (printType === 'blank_remarks') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">EVALUATION &amp; REVIEW WORKSHEET (BLANK REMARKS FOR MANUAL REVIEW)</span>';
+        if (printType === 'tabulation_blank') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">COMPLETE TABULATION &amp; REVIEW WORKSHEET (ALL SUBJECT MARKS — BLANK REMARKS FOR AUTHORITY REVIEW)</span>';
+        else if (printType === 'blank_remarks') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">EVALUATION &amp; REVIEW WORKSHEET (SUMMARY — BLANK REMARKS FOR MANUAL REVIEW)</span>';
         else if (printType === 'public_notice') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">LIST OF QUALIFIED &amp; WAITING CANDIDATES (OFFICIAL PUBLICATION)</span>';
+        else if (printType === 'tabulation') docSubtitle += '<br><span style="font-size:11px; font-weight:bold;">COMPLETE TABULATION SHEET (ALL SUBJECT MARKS &amp; AUTO REMARKS)</span>';
 
         const doc = iframe.contentWindow.document;
         doc.open();
@@ -3128,7 +3146,7 @@
                 <meta charset="UTF-8">
                 <title>Admission Result - ${sh.className} (${sh.version})</title>
                 <style>
-                    @page { size: ${printType === 'tabulation' ? 'A4 landscape' : 'A4 portrait'}; margin: 8mm 8mm 12mm 8mm; }
+                    @page { size: ${isTabulationStyle ? 'A4 landscape' : 'A4 portrait'}; margin: 8mm 8mm 12mm 8mm; }
                     * { box-sizing: border-box; }
                     body { font-family: Arial, sans-serif; color: #000; margin: 0; padding: 0; }
                     .header { margin-bottom: 8px; border-bottom: 1.5px solid #000; padding-bottom: 5px; }
@@ -3138,7 +3156,7 @@
                     .header h3 { font-size: 13px; font-weight: bold; margin: 5px 0 2px; text-transform: uppercase; text-align: center; }
                     .meta-bar { display: flex; justify-content: space-between; font-size: 11px; font-weight: bold; border: 1.2px solid #000; padding: 4px 10px; background: #f8fafc; margin-bottom: 8px; }
                     table { width: 100%; border-collapse: collapse; table-layout: auto; }
-                    th, td { border: 1.2px solid #000; padding: ${printType === 'tabulation' ? '4px 3px' : '5px 6px'}; font-size: ${printType === 'tabulation' ? '10px' : '11px'}; text-align: center; }
+                    th, td { border: 1.2px solid #000; padding: ${isTabulationStyle ? '4px 3px' : '5px 6px'}; font-size: ${isTabulationStyle ? '10px' : '11px'}; text-align: center; }
                     th { background-color: #f1f5f9; font-weight: bold; text-transform: uppercase; }
                     .footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 55px; padding: 0 25px; text-align: center; page-break-inside: avoid; }
                     .sig-block { text-align: center; width: 180px; }
@@ -3173,12 +3191,12 @@
                                 <th style="width:12%;">Index No</th>
                                 <th style="text-align:left; padding-left:12px;">Candidate Name</th>
                                 <th style="width:14%;">Mobile</th>
-                                ${printType === 'tabulation' ? writtenSubs.map(s => `<th>${s.toUpperCase()} (25)</th>`).join('') : ''}
-                                ${printType === 'tabulation' && hasWritten ? '<th>Written (100)</th><th>80%</th>' : ''}
-                                ${(printType === 'merit' || printType === 'blank_remarks') && hasWritten ? '<th style="width:12%;">Written (80%)</th>' : ''}
+                                ${isTabulationStyle ? writtenSubs.map(s => `<th>${s.toUpperCase()} (25)</th>`).join('') : ''}
+                                ${isTabulationStyle && hasWritten ? '<th>Written (100)</th><th>80%</th>' : ''}
+                                ${!isTabulationStyle && hasWritten ? '<th style="width:12%;">Written (80%)</th>' : ''}
                                 ${hasViva ? '<th style="width:10%;">Viva (20)</th>' : ''}
-                                <th style="${(printType === 'merit' || printType === 'blank_remarks') ? 'width:13%;' : ''}">${grandTotalLabel}</th>
-                                <th style="width:${printType === 'blank_remarks' ? '14%' : '11%'};">Remarks</th>
+                                <th style="${!isTabulationStyle ? 'width:13%;' : ''}">${grandTotalLabel}</th>
+                                <th style="width:${isBlankRemarks ? '14%' : '11%'};">Remarks</th>
                             </tr>
                         `}
                     </thead>
