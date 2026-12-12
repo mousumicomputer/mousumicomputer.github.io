@@ -321,9 +321,18 @@
                                 <span><i class="fa-solid fa-users" style="color:#2563eb;"></i> Registered Admission Candidates</span>
                                 <span style="font-size:0.8rem; color:#64748b; font-weight:600; margin-left:8px;" id="admCandidateCountBadge">(0 Candidates)</span>
                             </div>
-                            <div style="width: 280px;">
-                                <input type="text" id="admSearchInput" class="adm-control" style="height:36px; font-size:0.85rem;" placeholder="Search candidate..." oninput="window.filterAdmissionTable()">
+                            <!-- Action Bar -->
+                            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                                <button type="button" class="adm-btn-submit" onclick="window.openNewCandidateModal()" style="height:36px; padding:0 18px; font-size:0.82rem; background:#059669 !important;">
+                                    <i class="fa-solid fa-user-plus"></i> + Add New Candidate
+                                </button>
+                                <div style="width: 230px;">
+                                    <input type="text" id="admSearchInput" class="adm-control" style="height:36px; font-size:0.85rem;" placeholder="Search candidate..." oninput="window.filterAdmissionTable()">
+                                </div>
                             </div>
+                        </div>
+                        <div style="font-size:0.78rem; color:#64748b; margin-top:-8px; margin-bottom:12px; font-weight:600;">
+                            <i class="fa-solid fa-circle-info" style="color:#2563eb;"></i> টিপস: যেকোনো প্রার্থীর <strong>রোল/আইডিতে ক্লিক</strong> করলেই এডিট ফর্ম আসবে—যেখান থেকে ক্লাস পরিবর্তন বা ডিলিট করতে পারবেন।
                         </div>
                         <div style="margin-bottom: 14px; display: flex; gap: 8px; flex-wrap: wrap;" id="admClassPillsContainer">
                             <button type="button" class="adm-pill active" onclick="window.setAdmissionSheetFilter('all')">All Classes</button>
@@ -332,11 +341,12 @@
                             <table class="adm-table">
                                 <thead>
                                     <tr>
-                                        <th style="width: 80px;">SER</th>
-                                        <th style="width: 140px;">INDEX NO</th>
+                                        <th style="width: 70px;">SER</th>
+                                        <th style="width: 130px;">INDEX NO</th>
                                         <th>CANDIDATE NAME</th>
                                         <th>MOBILE NUMBER</th>
                                         <th>CLASS &amp; TRACK</th>
+                                        <th style="width: 110px; text-align:center;">ACTION</th>
                                     </tr>
                                 </thead>
                                 <tbody id="admStudentTableTbody">
@@ -745,12 +755,17 @@
         if (!tbody) return;
 
         let list = [];
+        const sheets = admissionData.sheets || {};
         if (activeSheetFilter === 'all') {
-            Object.values(admissionData.sheets).forEach(sh => {
-                list = list.concat(sh.students);
+            Object.keys(sheets).forEach(shKey => {
+                const sh = sheets[shKey];
+                (sh.students || []).forEach(st => {
+                    list.push({ ...st, sheetKey: shKey });
+                });
             });
-        } else if (admissionData.sheets[activeSheetFilter]) {
-            list = admissionData.sheets[activeSheetFilter].students;
+        } else if (sheets[activeSheetFilter]) {
+            const sh = sheets[activeSheetFilter];
+            list = (sh.students || []).map(st => ({ ...st, sheetKey: activeSheetFilter }));
         }
 
         const q = (document.getElementById('admSearchInput')?.value || '').trim().toLowerCase();
@@ -761,20 +776,350 @@
         if (badge) badge.innerText = `(${list.length} Candidates)`;
 
         if (list.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:25px; color:#94a3b8;">No candidates found matching criteria.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:25px; color:#94a3b8;">No candidates found matching criteria.</td></tr>`;
             return;
         }
 
         tbody.innerHTML = list.map(st => `
             <tr>
                 <td><strong>${st.sl}</strong></td>
-                <td><span style="font-weight:700; color:#2563eb; background:#eff6ff; padding:2px 10px; border-radius:50px; border:1px solid #bfdbfe;">${st.indexNo}</span></td>
-                <td><strong style="color:#0f172a;">${st.name}</strong></td>
+                <td>
+                    <span onclick="window.openAdmissionCandidateModal('${st.sheetKey}', '${st.indexNo}')" title="Click to Edit / Change Class" style="font-weight:700; color:#2563eb; background:#eff6ff; padding:3px 12px; border-radius:50px; border:1px solid #bfdbfe; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                        <i class="fa-solid fa-pen-to-square" style="font-size:0.75rem;"></i> ${st.indexNo}
+                    </span>
+                </td>
+                <td><strong style="color:#0f172a; cursor:pointer;" onclick="window.openAdmissionCandidateModal('${st.sheetKey}', '${st.indexNo}')">${st.name}</strong></td>
                 <td><span style="color:#475569; font-weight:600;">${st.mobile || '—'}</span></td>
                 <td><span style="background:#f1f5f9; color:#334155; font-size:0.78rem; font-weight:700; padding:3px 10px; border-radius:50px; border:1px solid #cbd5e1;">${st.class} (${st.version})</span></td>
+                <td style="text-align:center;">
+                    <button type="button" onclick="window.openAdmissionCandidateModal('${st.sheetKey}', '${st.indexNo}')" class="adm-pill" style="padding:4px 12px; font-size:0.75rem; background:#fff;">
+                        <i class="fa-solid fa-pen"></i> Edit
+                    </button>
+                </td>
             </tr>
         `).join('');
     }
+
+    // ========================================================
+    // CANDIDATE EDIT, CLASS TRANSFER & DELETE MODAL SYSTEM
+    // ========================================================
+    window.closeCandidateModal = function() {
+        const modal = document.getElementById('admCandidateActionModal');
+        if (modal) modal.remove();
+    };
+
+    window.openAdmissionCandidateModal = function(sheetKey, indexNo) {
+        window.closeCandidateModal();
+
+        const sh = (admissionData.sheets || {})[sheetKey];
+        if (!sh) return;
+        const student = (sh.students || []).find(s => String(s.indexNo || s.id || s.roll || '').trim() === String(indexNo).trim());
+        if (!student) return;
+
+        // গ্লোবাল ভ্যারিয়েবলে কারেন্ট এডিট ব্যাকআপ রাখা
+        window._curEditSheetKey = sheetKey;
+        window._curEditOrigIndex = String(student.indexNo || student.roll || student.id || '').trim();
+
+        const curIndex = String(student.indexNo || student.roll || student.id || student.student_id || '').trim();
+        const curName = String(student.name || student.studentName || student.student_name || student.candidateName || student.Name || '').trim();
+        const curMobile = String(student.mobile || student.phone || student.contact || '').trim();
+
+        const allSheets = admissionData.sheets || {};
+        const classOptions = Object.keys(allSheets).map(k => {
+            const s = allSheets[k];
+            const isSel = k === sheetKey ? 'selected' : '';
+            return `<option value="${k}" ${isSel}>${s.className} (${s.version})</option>`;
+        }).join('');
+
+        const modal = document.createElement('div');
+        modal.id = 'admCandidateActionModal';
+        modal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.6); backdrop-filter:blur(3px); z-index:99999; display:flex; align-items:center; justify-content:center; padding:15px;';
+        modal.onclick = (e) => { if (e.target === modal) window.closeCandidateModal(); };
+
+        modal.innerHTML = `
+            <div style="background:#ffffff; border-radius:20px; width:100%; max-width:480px; padding:24px; box-shadow:0 20px 40px rgba(0,0,0,0.2);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1.5px solid #f1f5f9; padding-bottom:10px;">
+                    <div style="font-size:1.1rem; font-weight:800; color:#0f172a; display:flex; align-items:center; gap:8px;">
+                        <i class="fa-solid fa-user-pen" style="color:#2563eb;"></i> Candidate Profile &amp; Transfer
+                    </div>
+                    <button type="button" onclick="window.closeCandidateModal()" style="border:none; background:#f1f5f9; width:32px; height:32px; border-radius:50%; cursor:pointer; color:#64748b;">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div style="margin-bottom:14px;">
+                    <label style="font-size:0.8rem; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Class &amp; Track (Change here to transfer class) *</label>
+                    <select id="modalTargetSheetKey" class="adm-control" style="font-weight:700;">
+                        ${classOptions}
+                    </select>
+                </div>
+
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:14px;">
+                    <div>
+                        <label style="font-size:0.8rem; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Index No / Roll *</label>
+                        <input type="text" id="modalIndexNo" class="adm-control" placeholder="Roll No">
+                    </div>
+                    <div>
+                        <label style="font-size:0.8rem; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Mobile Number</label>
+                        <input type="text" id="modalMobile" class="adm-control" placeholder="Mobile">
+                    </div>
+                </div>
+
+                <div style="margin-bottom:20px;">
+                    <label style="font-size:0.8rem; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Candidate Full Name *</label>
+                    <input type="text" id="modalName" class="adm-control" placeholder="Full Name">
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; border-top:1.5px solid #f1f5f9; padding-top:16px;">
+                    <button type="button" onclick="window.deleteAdmissionCandidate()" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:50px; padding:9px 18px; font-weight:800; font-size:0.85rem; cursor:pointer;">
+                        <i class="fa-solid fa-trash"></i> Delete
+                    </button>
+                    <div style="display:flex; gap:8px;">
+                        <button type="button" onclick="window.closeCandidateModal()" class="adm-pill">Cancel</button>
+                        <button type="button" onclick="window.saveCandidateModalChanges()" class="adm-btn-submit" style="height:40px; padding:0 20px;">
+                            <i class="fa-solid fa-floppy-disk"></i> Save Changes
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        // নিরাপদ DOM সরাসরি ভ্যালু সেট (কোনো বিশেষ চিহ্নে কাটবে না)
+        const inpIdx = document.getElementById('modalIndexNo');
+        const inpNm = document.getElementById('modalName');
+        const inpMob = document.getElementById('modalMobile');
+        if (inpIdx) inpIdx.value = curIndex;
+        if (inpNm) inpNm.value = curName;
+        if (inpMob) inpMob.value = curMobile;
+    };
+
+    window.saveCandidateModalChanges = async function() {
+        const currentSheetKey = window._curEditSheetKey;
+        const origIndexNo = window._curEditOrigIndex;
+
+        const targetSheetKey = document.getElementById('modalTargetSheetKey').value;
+        const newIndex = document.getElementById('modalIndexNo').value.trim();
+        const newName = document.getElementById('modalName').value.trim();
+        const newMobile = document.getElementById('modalMobile').value.trim();
+
+        if (!newIndex || !newName) {
+            showToast("Index No and Name cannot be empty!", "error");
+            return;
+        }
+
+        const sheets = admissionData.sheets || {};
+        const srcSheet = sheets[currentSheetKey];
+        if (!srcSheet) return;
+
+        const stuIdx = (srcSheet.students || []).findIndex(s => String(s.indexNo || s.id || s.roll || '').trim() === String(origIndexNo).trim());
+        if (stuIdx === -1) {
+            showToast("Candidate not found in current class!", "error");
+            return;
+        }
+
+        const student = srcSheet.students[stuIdx];
+
+        // শ্রেণি পরিবর্তন (Transfer to Another Class)
+        if (targetSheetKey !== currentSheetKey) {
+            const destSheet = sheets[targetSheetKey];
+            if (!destSheet) return;
+
+            // আগের শ্রেণি থেকে মুছে ফেলা
+            srcSheet.students.splice(stuIdx, 1);
+            srcSheet.students.forEach((s, i) => s.sl = i + 1);
+
+            // নতুন শ্রেণিতে স্থানান্তর
+            student.indexNo = newIndex;
+            student.name = newName;
+            student.mobile = newMobile;
+            student.class = destSheet.className;
+            student.version = destSheet.version;
+            student.sheetName = destSheet.sheetName;
+            student.sl = (destSheet.students || []).length + 1;
+
+            if (!destSheet.students) destSheet.students = [];
+            destSheet.students.push(student);
+            showToast(`Moved ${newName} to ${destSheet.className} successfully!`, "success");
+        } else {
+            // একই ক্লাসের তথ্য আপডেট
+            student.indexNo = newIndex;
+            student.name = newName;
+            student.mobile = newMobile;
+            showToast("Candidate information updated!", "success");
+        }
+
+        let total = 0;
+        Object.values(sheets).forEach(sh => { total += (sh.students || []).length; });
+        admissionData.totalStudents = total;
+
+        window.closeCandidateModal();
+        renderClassPills();
+        renderAdmissionTable();
+
+        const year = admissionData.year || '2027';
+        await fetch(`${FIREBASE_BASE_URL}/cpscl_admission_candidates/${year}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(admissionData.sheets)
+        }).catch(() => {});
+    };
+
+    window.deleteAdmissionCandidate = async function() {
+        const currentSheetKey = window._curEditSheetKey;
+        const origIndexNo = window._curEditOrigIndex;
+
+        const sh = (admissionData.sheets || {})[currentSheetKey];
+        if (!sh) return;
+        const student = (sh.students || []).find(s => String(s.indexNo || s.id || s.roll || '').trim() === String(origIndexNo).trim());
+        if (!student) return;
+
+        if (!confirm(`Are you sure you want to permanently delete candidate "${student.name}" (Roll: ${student.indexNo})?`)) {
+            return;
+        }
+
+        const stuIdx = sh.students.findIndex(s => String(s.indexNo || s.id || s.roll || '').trim() === String(origIndexNo).trim());
+        if (stuIdx !== -1) {
+            sh.students.splice(stuIdx, 1);
+            sh.students.forEach((s, i) => s.sl = i + 1);
+        }
+
+        let total = 0;
+        Object.values(admissionData.sheets || {}).forEach(s => { total += (s.students || []).length; });
+        admissionData.totalStudents = total;
+
+        window.closeCandidateModal();
+        renderClassPills();
+        renderAdmissionTable();
+        showToast("Candidate deleted successfully!", "error");
+
+        const year = admissionData.year || '2027';
+        await fetch(`${FIREBASE_BASE_URL}/cpscl_admission_candidates/${year}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(admissionData.sheets)
+        }).catch(() => {});
+    };
+
+    // + ADD NEW CANDIDATE MODAL SYSTEM
+    // ========================================================
+    window.openNewCandidateModal = function() {
+        window.closeCandidateModal();
+
+        const allSheets = admissionData.sheets || {};
+        const sheetKeys = Object.keys(allSheets);
+        if (sheetKeys.length === 0) {
+            showToast("Please upload class workbook first!", "error");
+            return;
+        }
+
+        const classOptions = sheetKeys.map(k => {
+            const s = allSheets[k];
+            return `<option value="${k}">${s.className} (${s.version})</option>`;
+        }).join('');
+
+        const modal = document.createElement('div');
+        modal.id = 'admCandidateActionModal';
+        modal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.6); backdrop-filter:blur(3px); z-index:99999; display:flex; align-items:center; justify-content:center; padding:15px;';
+        modal.onclick = (e) => { if (e.target === modal) window.closeCandidateModal(); };
+
+        modal.innerHTML = `
+            <div style="background:#ffffff; border-radius:20px; width:100%; max-width:480px; padding:24px; box-shadow:0 20px 40px rgba(0,0,0,0.2);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-bottom:1.5px solid #f1f5f9; padding-bottom:10px;">
+                    <div style="font-size:1.1rem; font-weight:800; color:#0f172a; display:flex; align-items:center; gap:8px;">
+                        <i class="fa-solid fa-user-plus" style="color:#059669;"></i> Add New Candidate Directly
+                    </div>
+                    <button type="button" onclick="window.closeCandidateModal()" style="border:none; background:#f1f5f9; width:32px; height:32px; border-radius:50%; cursor:pointer; color:#64748b;">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div style="margin-bottom:14px;">
+                    <label style="font-size:0.8rem; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Target Class &amp; Track *</label>
+                    <select id="modalNewTargetSheetKey" class="adm-control" style="font-weight:700;">
+                        ${classOptions}
+                    </select>
+                </div>
+
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:14px;">
+                    <div>
+                        <label style="font-size:0.8rem; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Index No / Roll *</label>
+                        <input type="text" id="modalNewIndexNo" class="adm-control" placeholder="e.g. 105">
+                    </div>
+                    <div>
+                        <label style="font-size:0.8rem; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Mobile Number</label>
+                        <input type="text" id="modalNewMobile" class="adm-control" placeholder="01XXXXXXXXX">
+                    </div>
+                </div>
+
+                <div style="margin-bottom:20px;">
+                    <label style="font-size:0.8rem; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Candidate Full Name *</label>
+                    <input type="text" id="modalNewName" class="adm-control" placeholder="Enter full name">
+                </div>
+
+                <div style="display:flex; justify-content:flex-end; gap:8px; border-top:1.5px solid #f1f5f9; padding-top:16px;">
+                    <button type="button" onclick="window.closeCandidateModal()" class="adm-pill">Cancel</button>
+                    <button type="button" onclick="window.submitNewCandidate()" class="adm-btn-submit" style="height:40px; padding:0 22px;">
+                        <i class="fa-solid fa-check"></i> Add Candidate to Cloud
+                    </button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+    };
+
+    window.submitNewCandidate = async function() {
+        const targetSheetKey = document.getElementById('modalNewTargetSheetKey').value;
+        const newIndex = document.getElementById('modalNewIndexNo').value.trim();
+        const newName = document.getElementById('modalNewName').value.trim();
+        const newMobile = document.getElementById('modalNewMobile').value.trim();
+
+        if (!newIndex || !newName) {
+            showToast("Index No and Name are required!", "error");
+            return;
+        }
+
+        const sheets = admissionData.sheets || {};
+        const destSheet = sheets[targetSheetKey];
+        if (!destSheet) return;
+
+        if (!destSheet.students) destSheet.students = [];
+
+        // ডুপ্লিকেট রোল চেক
+        const exists = destSheet.students.some(s => String(s.indexNo).trim() === newIndex);
+        if (exists) {
+            showToast(`Candidate with Roll ${newIndex} already exists in ${destSheet.className}!`, "error");
+            return;
+        }
+
+        const newStudent = {
+            sl: destSheet.students.length + 1,
+            indexNo: newIndex,
+            name: newName,
+            mobile: newMobile,
+            class: destSheet.className,
+            version: destSheet.version,
+            sheetName: destSheet.sheetName
+        };
+
+        destSheet.students.push(newStudent);
+
+        let total = 0;
+        Object.values(sheets).forEach(sh => { total += (sh.students || []).length; });
+        admissionData.totalStudents = total;
+
+        window.closeCandidateModal();
+        renderClassPills();
+        renderAdmissionTable();
+        showToast(`Added ${newName} to ${destSheet.className} successfully!`, "success");
+
+        const year = admissionData.year || '2027';
+        await fetch(`${FIREBASE_BASE_URL}/cpscl_admission_candidates/${year}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(admissionData.sheets)
+        }).catch(() => {});
+    };
 
     window.saveAdmissionCandidatesToCloud = async function () {
         const btn = document.getElementById('admSaveCloudBtn');
@@ -1492,9 +1837,30 @@
         }
     };
 
-    // TAB 4 MERIT TABULATION ENGINE (CLASS ISOLATED WITH ZERO-GUARD)
+    // TAB 4 MERIT TABULATION ENGINE (WITH AUTO-REMARKS & AUTHORITY OVERRIDE)
+    // ========================================================
     let activeTabulationSheetKey = '';
     let currentTabulationData = [];
+    let admRemarksOverrides = {};
+
+    function isPrimaryClass(className) {
+        const c = String(className || '').toLowerCase().trim();
+        return c.includes('nursery') || c.includes('kg') || c.includes('one') || c.includes('two') ||
+               c.includes('three') || c.includes('four') || c.includes('five') ||
+               c === '1' || c === '01' || c === '2' || c === '02' || c === '3' || c === '03' ||
+               c === '4' || c === '04' || c === '5' || c === '05' ||
+               c.endsWith(' 1') || c.endsWith(' 2') || c.endsWith(' 3') || c.endsWith(' 4') || c.endsWith(' 5');
+    }
+
+    async function loadAdmissionRemarksOverrides() {
+        const year = admissionData.year || '2027';
+        try {
+            const res = await fetch(`${FIREBASE_BASE_URL}/admission_teacher_assignments/${year}/_remarksOverride.json`).catch(() => null);
+            admRemarksOverrides = (res && res.ok) ? ((await res.json()) || {}) : {};
+        } catch (e) {
+            admRemarksOverrides = {};
+        }
+    }
 
     async function renderAdmissionTabulationView() {
         const pillsContainer = document.getElementById('admTabulationPillsContainer');
@@ -1523,6 +1889,7 @@
             `;
         }).join('');
 
+        await loadAdmissionRemarksOverrides();
         await loadAndRenderTabulationSheet(activeTabulationSheetKey);
     }
 
@@ -1533,8 +1900,9 @@
 
     window.refreshAdmissionTabulation = async function() {
         if (activeTabulationSheetKey) {
+            await loadAdmissionRemarksOverrides();
             await loadAndRenderTabulationSheet(activeTabulationSheetKey);
-            showToast("Marks refreshed from cloud.", "info");
+            showToast("Marks and remarks refreshed.", "info");
         }
     };
 
@@ -1557,27 +1925,27 @@
         const examId = `ADMISSION_${year}`;
         const marksBySubject = {};
 
-        // Isolated Marks Fetching per Class Track + Global Drawer Check
         await Promise.all(subList.map(async sub => {
             const safeKey = sub.toLowerCase().replace(/[^a-z0-9]/g, '_');
             const dutyKey = `${sheetKey}_${safeKey}`;
             try {
-                const [r1, r2, r3, rGlobal1, rGlobal2] = await Promise.all([
+                const [r1, r2, r3] = await Promise.all([
                     fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${examId}_${sheetKey}_${safeKey}.json`).catch(() => null),
                     fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${examId}_${sheetKey}_${encodeURIComponent(sub)}.json`).catch(() => null),
-                    fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${examId}_${dutyKey}.json`).catch(() => null),
-                                                        ]);
+                    fetch(`${FIREBASE_BASE_URL}/cpscl_exam_marks/${examId}_${dutyKey}.json`).catch(() => null)
+                ]);
                 let d = null;
                 if (r1 && r1.ok) d = await r1.json();
                 if (!d && r2 && r2.ok) d = await r2.json();
                 if (!d && r3 && r3.ok) d = await r3.json();
-                if (!d && rGlobal1 && rGlobal1.ok) d = await rGlobal1.json();
-                if (!d && rGlobal2 && rGlobal2.ok) d = await rGlobal2.json();
                 marksBySubject[sub] = d || {};
             } catch (e) {
                 marksBySubject[sub] = {};
             }
         }));
+
+        const isPrimary = isPrimaryClass(sh.className);
+        const classOverrides = (admRemarksOverrides && admRemarksOverrides[sheetKey]) || {};
 
         const students = sh.students || [];
         const tabulated = students.map((st, origIdx) => {
@@ -1588,7 +1956,6 @@
 
             writtenSubs.forEach(sub => {
                 const rec = marksBySubject[sub]?.[sid];
-                // ZERO-GUARD: Check explicitly for null/undefined, 0 is fully valid!
                 const rawVal = (rec && rec.rawMark != null && rec.rawMark !== '') 
                     ? Number(rec.rawMark) 
                     : (rec != null && typeof rec === 'number' ? rec : null);
@@ -1627,6 +1994,29 @@
 
             grandTotal = hasAnyScore ? Math.round(grandTotal * 10) / 10 : null;
 
+            // এবসেন্ট ডিটেকশন: ফাঁকা অথবা মোট নম্বর ০ হলে এবসেন্ট
+            const isAbsent = !hasAnyScore || grandTotal === null || grandTotal <= 0;
+
+            // অটো রিমার্কস ক্যালকুলেশন
+            let autoRemark = 'Absent';
+            if (!isAbsent) {
+                if (isPrimary) {
+                    autoRemark = 'Qualified';
+                } else {
+                    if (grandTotal >= 25) {
+                        autoRemark = 'Qualified';
+                    } else if (grandTotal >= 5) {
+                        autoRemark = 'Waiting';
+                    } else {
+                        autoRemark = 'Disqualified';
+                    }
+                }
+            }
+
+            // সুপার এডমিন স্পেশাল ওভাররাইড চেক
+            const manualOverride = classOverrides[sid] || 'Auto';
+            const finalRemark = (manualOverride && manualOverride !== 'Auto') ? manualOverride : autoRemark;
+
             return {
                 origIndex: origIdx + 1,
                 indexNo: sid,
@@ -1637,48 +2027,60 @@
                 eightyPct,
                 vivaScore,
                 grandTotal: grandTotal != null ? grandTotal : -1,
-                hasScore: hasAnyScore
+                hasScore: hasAnyScore,
+                isAbsent,
+                autoRemark,
+                manualOverride,
+                finalRemark
             };
         });
 
+        // সর্টিং: যাদের নম্বর আছে তারা উপরে, তারপর মোট নম্বর অনুযায়ী
         tabulated.sort((a, b) => {
+            if (a.isAbsent && !b.isAbsent) return 1;
+            if (!a.isAbsent && b.isAbsent) return -1;
             if (b.grandTotal !== a.grandTotal) return b.grandTotal - a.grandTotal;
-            return a.indexNo.localeCompare(b.indexNo);
+            return a.indexNo.localeCompare(b.indexNo, undefined, { numeric: true });
         });
 
-        tabulated.forEach((st, idx) => {
-            st.rank = st.hasScore ? idx + 1 : '—';
+        let currentRank = 1;
+        tabulated.forEach(st => {
+            if (!st.isAbsent && st.grandTotal > 0) {
+                st.rank = currentRank++;
+            } else {
+                st.rank = '—';
+            }
         });
 
         currentTabulationData = tabulated;
 
         let thHtml = `<tr>
-            <th style="width:70px; text-align:center;">Ser</th>
+            <th style="width:60px; text-align:center;">Ser</th>
             <th style="width:110px;">Index No</th>
             <th>Candidate Name</th>`;
         
         writtenSubs.forEach(s => {
-            thHtml += `<th style="text-align:center;">${s.toUpperCase()}</th>`;
+            thHtml += `<th style="text-align:center;">${s.toUpperCase()} (25)</th>`;
         });
 
         if (hasWritten) {
             thHtml += `
-                <th style="text-align:center; background:#f8fafc;">Written</th>
+                <th style="text-align:center; background:#f8fafc;">Written (100)</th>
                 <th style="text-align:center; background:#f8fafc;">80%</th>`;
         }
         if (hasViva) {
-            thHtml += '<th style="text-align:center;">Viva</th>';
+            thHtml += '<th style="text-align:center;">Viva (20)</th>';
         }
         thHtml += `
-            <th style="text-align:center; background:#ecfdf5; color:#059669; font-weight:800;">Grand Total</th>
-            <th style="text-align:center; width:100px;">Remarks</th>
+            <th style="text-align:center; background:#ecfdf5; color:#059669; font-weight:800;">Grand Total (100)</th>
+            <th style="text-align:center; min-width:140px;">Remarks / Authority Override</th>
         </tr>`;
         thead.innerHTML = thHtml;
 
-        renderTabulationRows(tabulated, writtenSubs, hasWritten, hasViva);
+        renderTabulationRows(tabulated, writtenSubs, hasWritten, hasViva, sheetKey);
     }
 
-    function renderTabulationRows(dataList, writtenSubs, hasWritten, hasViva) {
+    function renderTabulationRows(dataList, writtenSubs, hasWritten, hasViva, sheetKey) {
         const tbody = document.getElementById('admTabulationTbody');
         if (!tbody) return;
 
@@ -1691,10 +2093,10 @@
             const cleanRank = String(st.rank || '').replace(/^#/, '');
             const rankBadge = cleanRank !== '—'
                 ? `<span style="font-weight:800; color:#1d4ed8; background:#eff6ff; padding:3px 10px; border-radius:50px; border:1px solid #bfdbfe;">${cleanRank}</span>`
-                : '<span style="color:#94a3b8; font-weight:700;">—</span>';
+                : '<span style="color:#94a3b8; font-weight:700;">Absent</span>';
 
             let rowHtml = `
-                <tr>
+                <tr style="${st.isAbsent ? 'opacity:0.6; background:#fafafa;' : ''}">
                     <td style="text-align:center;">${rankBadge}</td>
                     <td><strong style="color:#0f172a;">${st.indexNo}</strong></td>
                     <td><span style="font-weight:700; color:#1e293b;">${st.name}</span></td>`;
@@ -1713,21 +2115,59 @@
                 rowHtml += `<td style="text-align:center; font-weight:800;">${st.vivaScore != null ? st.vivaScore : '<span style="color:#cbd5e1;">—</span>'}</td>`;
             }
 
-            const grandDisplay = (st.hasScore && st.grandTotal >= 0)
+            const grandDisplay = (!st.isAbsent && st.grandTotal > 0)
                 ? `<span style="font-size:0.95rem; font-weight:800; color:#059669;">${st.grandTotal.toFixed(1)}</span>`
-                : '<span style="color:#94a3b8;">Pending</span>';
+                : '<span style="color:#ef4444; font-weight:700;">0 (Absent)</span>';
 
-            const statusBadge = (st.hasScore && st.grandTotal >= 0)
-                ? '<span style="background:#ecfdf5; color:#059669; font-weight:800; font-size:0.75rem; padding:3px 10px; border-radius:50px; border:1px solid #a7f3d0;">Evaluated</span>'
-                : '<span style="background:#fef2f2; color:#dc2626; font-weight:800; font-size:0.75rem; padding:3px 10px; border-radius:50px; border:1px solid #fca5a5;">Awaiting</span>';
+            // কালার ব্যাজ নির্ধারণ
+            let badgeBg = '#ecfdf5', badgeColor = '#059669', badgeBorder = '#a7f3d0';
+            if (st.finalRemark === 'Waiting') {
+                badgeBg = '#fffbeb'; badgeColor = '#b45309'; badgeBorder = '#fde68a';
+            } else if (st.finalRemark === 'Disqualified') {
+                badgeBg = '#fef2f2'; badgeColor = '#dc2626'; badgeBorder = '#fca5a5';
+            } else if (st.finalRemark === 'Absent') {
+                badgeBg = '#f1f5f9'; badgeColor = '#64748b'; badgeBorder = '#cbd5e1';
+            }
+
+            const overrideSelect = `
+                <select onchange="window.updateAdmissionRemarkOverride('${sheetKey}', '${st.indexNo}', this.value)" style="height:30px; font-size:0.75rem; font-weight:800; border-radius:50px; padding:0 10px; background:${badgeBg}; color:${badgeColor}; border:1.5px solid ${badgeBorder}; outline:none; cursor:pointer;">
+                    <option value="Auto" ${st.manualOverride === 'Auto' || !st.manualOverride ? 'selected' : ''}>Auto (${st.autoRemark})</option>
+                    <option value="Qualified" ${st.manualOverride === 'Qualified' ? 'selected' : ''}>★ Qualified</option>
+                    <option value="Waiting" ${st.manualOverride === 'Waiting' ? 'selected' : ''}>⏳ Waiting</option>
+                    <option value="Disqualified" ${st.manualOverride === 'Disqualified' ? 'selected' : ''}>✕ Disqualified</option>
+                </select>
+            `;
 
             rowHtml += `
                 <td style="text-align:center; background:#f0fdf4;">${grandDisplay}</td>
-                <td style="text-align:center;">${statusBadge}</td>
+                <td style="text-align:center;">${overrideSelect}</td>
             </tr>`;
             return rowHtml;
         }).join('');
     }
+
+    window.updateAdmissionRemarkOverride = async function(sheetKey, indexNo, overrideValue) {
+        if (!admRemarksOverrides[sheetKey]) admRemarksOverrides[sheetKey] = {};
+        
+        if (overrideValue === 'Auto') {
+            delete admRemarksOverrides[sheetKey][indexNo];
+        } else {
+            admRemarksOverrides[sheetKey][indexNo] = overrideValue;
+        }
+
+        const year = admissionData.year || '2027';
+        try {
+            await fetch(`${FIREBASE_BASE_URL}/admission_teacher_assignments/${year}/_remarksOverride/${sheetKey}/${indexNo}.json`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(overrideValue === 'Auto' ? null : overrideValue)
+            });
+            showToast(`Status updated to "${overrideValue}"!`, "success");
+            await loadAndRenderTabulationSheet(sheetKey);
+        } catch (e) {
+            showToast("Failed to save override: " + e.message, "error");
+        }
+    };
 
     window.filterAdmissionTabulationTable = function() {
         const q = (document.getElementById('admTabSearchInput')?.value || '').trim().toLowerCase();
@@ -1740,7 +2180,7 @@
         const sh = (admissionData.sheets || {})[activeTabulationSheetKey] || {};
         const subList = getSubjectsForClass(sh.className, sh.version);
         const writtenSubs = subList.filter(s => s.toLowerCase() !== 'viva');
-        renderTabulationRows(filtered, writtenSubs, writtenSubs.length > 0, subList.includes('Viva'));
+        renderTabulationRows(filtered, writtenSubs, writtenSubs.length > 0, subList.includes('Viva'), activeTabulationSheetKey);
     };
 
     window.exportAdmissionTabulationToExcel = async function() {
@@ -1759,23 +2199,23 @@
         const rows = currentTabulationData.map(st => {
             const cleanRank = String(st.rank || '').replace(/^#/, '');
             const r = {
-                "Ser": cleanRank !== '—' ? Number(cleanRank) || cleanRank : '',
+                "Ser": cleanRank !== '—' ? (Number(cleanRank) || cleanRank) : 'Absent',
                 "Index No": st.indexNo,
                 "Candidate Name": st.name,
                 "Mobile": st.mobile || ''
             };
             writtenSubs.forEach(s => {
-                r[s] = st.scores[s] != null ? st.scores[s] : '';
+                r[s + " (25)"] = st.scores[s] != null ? st.scores[s] : '';
             });
             if (hasWritten) {
-                r["Written Total"] = st.writtenSum != null ? st.writtenSum : '';
+                r["Written Total (100)"] = st.writtenSum != null ? st.writtenSum : '';
                 r["80% of Written"] = st.eightyPct != null ? st.eightyPct : '';
             }
             if (hasViva) {
-                r["Viva"] = st.vivaScore != null ? st.vivaScore : '';
+                r["Viva (20)"] = st.vivaScore != null ? st.vivaScore : '';
             }
-            r["Grand Total"] = (st.hasScore && st.grandTotal >= 0) ? st.grandTotal : '';
-            r["Remarks"] = (st.hasScore && st.grandTotal >= 0) ? "Qualified" : "Pending";
+            r["Grand Total (100)"] = (!st.isAbsent && st.grandTotal > 0) ? st.grandTotal : 0;
+            r["Remarks"] = st.finalRemark;
             return r;
         });
 
@@ -1786,7 +2226,9 @@
         showToast("Tabulation exported to Excel successfully!", "success");
     };
 
-    // TAB 5 PRINT STATION & SYNCHRONIZED EXCEL ENGINE WITH OFFICIAL HEADER & SIGNATURES
+    // ========================================================
+    // TAB 5 PRINT STATION & SYNCHRONIZED EXCEL ENGINE (ABSENTS EXCLUDED)
+    // ========================================================
     function renderAdmissionPrintView() {
         const sel = document.getElementById('admPrintClassSelect');
         if (!sel) return;
@@ -1819,14 +2261,17 @@
 
         previewBox.innerHTML = '<p style="text-align:center; padding:30px; color:#64748b;"><i class="fa-solid fa-circle-notch fa-spin"></i> Preparing print preview...</p>';
 
+        await loadAdmissionRemarksOverrides();
         await loadAndRenderTabulationSheet(sheetKey);
         const printType = document.getElementById('admPrintTypeSelect')?.value || 'merit';
-        const filterType = document.getElementById('admPrintFilterSelect')?.value || 'evaluated';
 
-        let list = [...currentTabulationData];
-        if (filterType === 'evaluated') {
-            list = list.filter(st => st.hasScore && st.grandTotal >= 0);
-        }
+        // এবসেন্ট পরীক্ষার্থীদের ফিল্টার করে বাদ দেওয়া (শুধু উপস্থিতদের তালিকা প্রিন্ট হবে)
+        let list = currentTabulationData.filter(st => !st.isAbsent && st.grandTotal > 0 && st.finalRemark !== 'Absent');
+
+        // সিরিয়াল নম্বর ১, ২, ৩ হিসেবে সাজানো
+        list.forEach((st, idx) => {
+            st.printSer = idx + 1;
+        });
 
         const subList = getSubjectsForClass(sh.className, sh.version);
         const writtenSubs = subList.filter(s => s.toLowerCase() !== 'viva');
@@ -1847,7 +2292,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #cbd5e1; padding:6px 14px; border-radius:8px; margin-bottom:12px; font-size:0.82rem; font-weight:700;">
                 <div>Class: <strong>${sh.className}</strong></div>
                 <div>Version: <strong>${sh.version}</strong></div>
-                <div>Total Candidates: <strong>${list.length}</strong></div>
+                <div>Appeared Candidates: <strong>${list.length}</strong> (Absents Excluded)</div>
             </div>
             <table class="adm-table" style="font-size:0.82rem;">
                 <thead>
@@ -1861,16 +2306,23 @@
                         ${printType === 'merit' && hasWritten ? '<th style="text-align:center;">Written (80%)</th>' : ''}
                         ${hasViva ? '<th style="text-align:center;">Viva (20)</th>' : ''}
                         <th style="text-align:center; font-weight:800; color:#059669;">Grand Total (100)</th>
-                        <th style="text-align:center; width:90px;">Remarks</th>
+                        <th style="text-align:center; width:95px;">Remarks</th>
                     </tr>
                 </thead>
                 <tbody>
                     ${list.map(st => {
-                        const cleanRank = String(st.rank || '').replace(/^#/, '');
                         const writtenDisplay = st.eightyPct != null ? st.eightyPct.toFixed(1) : (st.writtenSum != null ? st.writtenSum : '—');
+                        
+                        let remarkColor = '#059669', remarkBg = '#ecfdf5', remarkBorder = '#a7f3d0';
+                        if (st.finalRemark === 'Waiting') {
+                            remarkColor = '#b45309'; remarkBg = '#fffbeb'; remarkBorder = '#fde68a';
+                        } else if (st.finalRemark === 'Disqualified') {
+                            remarkColor = '#dc2626'; remarkBg = '#fef2f2'; remarkBorder = '#fca5a5';
+                        }
+
                         return `
                         <tr>
-                            <td style="text-align:center; font-weight:700; color:#0f172a;">${cleanRank}</td>
+                            <td style="text-align:center; font-weight:700; color:#0f172a;">${st.printSer}</td>
                             <td><strong>${st.indexNo}</strong></td>
                             <td><strong style="color:#0f172a;">${st.name}</strong></td>
                             <td><span style="color:#64748b; font-weight:600;">${st.mobile || '—'}</span></td>
@@ -1878,8 +2330,8 @@
                             ${printType === 'tabulation' && hasWritten ? `<td style="text-align:center; font-weight:800;">${st.writtenSum != null ? st.writtenSum : '—'}</td><td style="text-align:center; font-weight:800; color:#2563eb;">${st.eightyPct != null ? st.eightyPct.toFixed(1) : '—'}</td>` : ''}
                             ${printType === 'merit' && hasWritten ? `<td style="text-align:center; font-weight:700;">${writtenDisplay}</td>` : ''}
                             ${hasViva ? `<td style="text-align:center; font-weight:800;">${st.vivaScore != null ? st.vivaScore : '—'}</td>` : ''}
-                            <td style="text-align:center; font-weight:800; color:#059669; font-size:0.95rem;">${(st.hasScore && st.grandTotal >= 0) ? st.grandTotal.toFixed(1) : '—'}</td>
-                            <td style="text-align:center;"><span style="background:#ecfdf5; color:#059669; font-weight:800; font-size:0.72rem; padding:2px 8px; border-radius:50px; border:1px solid #a7f3d0;">${(st.hasScore && st.grandTotal >= 0) ? 'Qualified' : 'Pending'}</span></td>
+                            <td style="text-align:center; font-weight:800; color:#059669; font-size:0.95rem;">${st.grandTotal.toFixed(1)}</td>
+                            <td style="text-align:center;"><span style="background:${remarkBg}; color:${remarkColor}; font-weight:800; font-size:0.75rem; padding:3px 10px; border-radius:50px; border:1px solid ${remarkBorder};">${st.finalRemark}</span></td>
                         </tr>
                     `}).join('')}
                 </tbody>
@@ -1902,14 +2354,13 @@
         await loadSheetJS();
 
         const printType = document.getElementById('admPrintTypeSelect')?.value || 'merit';
-        const filterType = document.getElementById('admPrintFilterSelect')?.value || 'evaluated';
 
-        let list = [...currentTabulationData];
-        if (filterType === 'evaluated') {
-            list = list.filter(st => st.hasScore && st.grandTotal >= 0);
-        }
+        // এবসেন্ট পরীক্ষার্থীদের এক্সেল থেকেও স্বয়ংক্রিয় বাদ দেওয়া
+        let list = currentTabulationData.filter(st => !st.isAbsent && st.grandTotal > 0 && st.finalRemark !== 'Absent');
+        list.forEach((st, idx) => { st.printSer = idx + 1; });
+
         if (list.length === 0) {
-            showToast("No candidates found to export!", "error");
+            showToast("No evaluated candidates to export!", "error");
             return;
         }
 
@@ -1924,15 +2375,12 @@
         const examDate = admissionData.examDate || '12 Dec 2026';
 
         const aoa = [];
-
-        // Header Rows
         aoa.push([instName]);
         aoa.push([instSub, "", "", `Date: ${examDate}`]);
         aoa.push([examHeading]);
-        aoa.push([`Class: ${sh.className}`, `Version: ${sh.version}`, `Total Candidates: ${list.length}`]);
+        aoa.push([`Class: ${sh.className}`, `Version: ${sh.version}`, `Total Appeared: ${list.length}`]);
         aoa.push([]);
 
-        // Table Column Headers
         const headers = ["Ser", "Index No", "Candidate Name", "Mobile"];
         if (printType === 'tabulation') {
             writtenSubs.forEach(s => headers.push(s.toUpperCase() + " (25)"));
@@ -1952,12 +2400,10 @@
         headers.push("Remarks");
         aoa.push(headers);
 
-        // Data Rows
         list.forEach(st => {
-            const cleanRank = String(st.rank || '').replace(/^#/, '');
             const writtenDisplay = st.eightyPct != null ? st.eightyPct : (st.writtenSum != null ? st.writtenSum : '');
             const row = [
-                cleanRank !== '—' ? (Number(cleanRank) || cleanRank) : '',
+                st.printSer,
                 st.indexNo,
                 st.name,
                 st.mobile || ''
@@ -1978,15 +2424,14 @@
             if (hasViva) {
                 row.push(st.vivaScore != null ? st.vivaScore : '');
             }
-            row.push((st.hasScore && st.grandTotal >= 0) ? st.grandTotal : '');
-            row.push((st.hasScore && st.grandTotal >= 0) ? "Qualified" : "Pending");
+            row.push(st.grandTotal);
+            row.push(st.finalRemark);
             aoa.push(row);
         });
 
         aoa.push([]);
         aoa.push([]);
 
-        // Footer Signatures
         const sigs = admissionSettings.signatures || [
             { title: 'Committee' },
             { title: 'VP (School)' },
@@ -2007,27 +2452,19 @@
         aoa.push(sigTitleRow);
 
         const ws = window.XLSX.utils.aoa_to_sheet(aoa);
-
         const totalCols = headers.length;
         ws['!merges'] = [
             { s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(totalCols - 1, 3) } },
             { s: { r: 2, c: 0 }, e: { r: 2, c: Math.max(totalCols - 1, 3) } }
         ];
 
-        ws['!cols'] = [
-            { wch: 8 },
-            { wch: 14 },
-            { wch: 28 },
-            { wch: 16 }
-        ];
-        for (let c = 4; c < totalCols; c++) {
-            ws['!cols'].push({ wch: 13 });
-        }
+        ws['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 28 }, { wch: 16 }];
+        for (let c = 4; c < totalCols; c++) ws['!cols'].push({ wch: 13 });
 
         const wb = window.XLSX.utils.book_new();
         window.XLSX.utils.book_append_sheet(wb, ws, "Result");
         window.XLSX.writeFile(wb, `Admission_Official_${sh.className || 'Class'}_${sh.version || ''}_${admissionData.year || '2027'}.xlsx`);
-        showToast("Official Excel with Header & Signatures exported successfully!", "success");
+        showToast("Official Excel exported (Absents excluded)!", "success");
     };
 
     window.executeAdmissionPrint = function() {
@@ -2042,12 +2479,10 @@
         if (!sh) return;
 
         const printType = document.getElementById('admPrintTypeSelect')?.value || 'merit';
-        const filterType = document.getElementById('admPrintFilterSelect')?.value || 'evaluated';
 
-        let list = [...currentTabulationData];
-        if (filterType === 'evaluated') {
-            list = list.filter(st => st.hasScore && st.grandTotal >= 0);
-        }
+        // এবসেন্ট পরীক্ষার্থীদের প্রিন্ট পেজ থেকে শতভাগ বাদ দেওয়া
+        let list = currentTabulationData.filter(st => !st.isAbsent && st.grandTotal > 0 && st.finalRemark !== 'Absent');
+        list.forEach((st, idx) => { st.printSer = idx + 1; });
 
         if (list.length === 0) {
             showToast("No candidates found to print!", "error");
@@ -2069,11 +2504,10 @@
 
         let rowsHtml = '';
         list.forEach(st => {
-            const cleanRank = String(st.rank || '').replace(/^#/, '');
             const writtenDisplay = st.eightyPct != null ? st.eightyPct.toFixed(1) : (st.writtenSum != null ? st.writtenSum : '—');
             rowsHtml += `
                 <tr>
-                    <td style="text-align:center; font-weight:bold;">${cleanRank}</td>
+                    <td style="text-align:center; font-weight:bold;">${st.printSer}</td>
                     <td style="text-align:center; font-weight:bold;">${st.indexNo}</td>
                     <td style="text-align:left; padding-left:12px; font-weight:600;">${st.name}</td>
                     <td style="text-align:center;">${st.mobile || '—'}</td>
@@ -2081,8 +2515,8 @@
                     ${printType === 'tabulation' && hasWritten ? `<td style="text-align:center; font-weight:bold;">${st.writtenSum != null ? st.writtenSum : '—'}</td><td style="text-align:center; font-weight:bold;">${st.eightyPct != null ? st.eightyPct.toFixed(1) : '—'}</td>` : ''}
                     ${printType === 'merit' && hasWritten ? `<td style="text-align:center; font-weight:bold;">${writtenDisplay}</td>` : ''}
                     ${hasViva ? `<td style="text-align:center; font-weight:bold;">${st.vivaScore != null ? st.vivaScore : '—'}</td>` : ''}
-                    <td style="text-align:center; font-weight:bold; font-size:12px;">${(st.hasScore && st.grandTotal >= 0) ? st.grandTotal.toFixed(1) : '—'}</td>
-                    <td style="text-align:center;">${(st.hasScore && st.grandTotal >= 0) ? 'Qualified' : 'Pending'}</td>
+                    <td style="text-align:center; font-weight:bold; font-size:12px;">${st.grandTotal.toFixed(1)}</td>
+                    <td style="text-align:center; font-weight:bold;">${st.finalRemark}</td>
                 </tr>
             `;
         });
@@ -2141,7 +2575,7 @@
                 <div class="meta-bar">
                     <div>Class: ${sh.className}</div>
                     <div>Version: ${sh.version}</div>
-                    <div>Total Candidates: ${list.length}</div>
+                    <div>Total Appeared: ${list.length} (Absents Excluded)</div>
                 </div>
                 <table>
                     <thead>
