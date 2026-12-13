@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    MODULE: CPSCL
    SUB-SECTION: Student Registration (Fully Dynamic 1:1 Engine)
    Path: cpscl/student_registration.js
@@ -260,7 +260,7 @@
     function init() {
         injectFullStyles();
         injectTrustSidebar();
-        setTimeout(window.renderDynamicStudentScreen, 250);
+        // setTimeout(window.renderDynamicStudentScreen, 250);
     }
 
     if (document.readyState === 'loading') {
