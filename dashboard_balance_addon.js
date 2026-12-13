@@ -1,14 +1,17 @@
-/**
+﻿/**
  * File: dashboard_balance_addon.js
  * Description: Places "IN-HAND CASH & STOCK" separately at the top row alongside "Total Net Balance"
+ *              Features: Privacy Mode (Hide/Unhide Balances by Default)
  * Font: 'Tiro Bangla', serif | Language: 100% English
  */
 
 (function () {
     'use strict';
 
-    // টপ হিরো সেকশনের জন্য ২-কলাম রেসপনসিভ সিএসএস
+    let isBalanceVisible = false; // ডিফল্টভাবে লগইন করলেই টাকা লুকানো থাকবে
+
     const style = document.createElement('style');
+    style.id = 'mc-dashboard-privacy-css';
     style.innerHTML = `
         .mc-top-kpi-container {
             display: grid;
@@ -54,8 +57,82 @@
             text-align: right;
             white-space: nowrap;
         }
+
+        /* PRIVACY TOOLBAR & BUTTON */
+        .mc-privacy-toolbar {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            margin-bottom: 12px;
+            font-family: 'Tiro Bangla', serif !important;
+        }
+        .mc-privacy-btn {
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 20px;
+            padding: 6px 16px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: #334155;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+            font-family: 'Tiro Bangla', serif !important;
+        }
+        .mc-privacy-btn:hover {
+            background: #f8fafc;
+            border-color: #94a3b8;
+            color: #0f172a;
+        }
+        .mc-privacy-btn.revealed {
+            background: #eef2ff;
+            border-color: #c7d2fe;
+            color: #4f46e5;
+        }
     `;
     document.head.appendChild(style);
+
+    // ব্যালেন্স লুকানো এবং দেখার টগল ফাংশন
+    window.toggleBalancePrivacy = function () {
+        isBalanceVisible = !isBalanceVisible;
+        applyPrivacyFilter();
+    };
+
+    function applyPrivacyFilter() {
+        const btn = document.getElementById('btnToggleBalancePrivacy');
+        if (btn) {
+            if (isBalanceVisible) {
+                btn.className = 'mc-privacy-btn revealed';
+                btn.innerHTML = '<i class="fa-solid fa-eye-slash"></i> <span>Hide Balance</span>';
+            } else {
+                btn.className = 'mc-privacy-btn';
+                btn.innerHTML = '<i class="fa-solid fa-eye"></i> <span>Show Balance</span>';
+            }
+        }
+
+        const dashView = document.getElementById('dashboard-view');
+        if (!dashView) return;
+
+        // ড্যাশবোর্ডের সব টাকার (৳) অংক ব্লার করা
+        const elements = dashView.querySelectorAll('*');
+        elements.forEach(el => {
+            if (el.children.length === 0 && el.innerText && el.innerText.includes('৳')) {
+                if (isBalanceVisible) {
+                    el.style.filter = 'none';
+                    el.style.userSelect = 'auto';
+                    el.style.cursor = 'default';
+                } else {
+                    el.style.filter = 'blur(8px)';
+                    el.style.userSelect = 'none';
+                    el.style.cursor = 'pointer';
+                    el.style.transition = 'filter 0.25s ease';
+                }
+            }
+        });
+    }
 
     function initTopKpiStructure() {
         const originalHero = document.querySelector('.fintech-hero-card');
@@ -63,12 +140,26 @@
 
         let topContainer = document.getElementById('mcTopKpiContainer');
         if (!topContainer) {
+            // ১. হাইড-আনহাইড বাটন যুক্ত করা
+            let toolbar = document.getElementById('mcPrivacyToolbar');
+            if (!toolbar) {
+                toolbar = document.createElement('div');
+                toolbar.id = 'mcPrivacyToolbar';
+                toolbar.className = 'mc-privacy-toolbar';
+                toolbar.innerHTML = `
+                    <button type="button" id="btnToggleBalancePrivacy" class="mc-privacy-btn" onclick="toggleBalancePrivacy()">
+                        <i class="fa-solid fa-eye"></i> <span>Show Balance</span>
+                    </button>
+                `;
+                originalHero.parentNode.insertBefore(toolbar, originalHero);
+            }
+
             topContainer = document.createElement('div');
             topContainer.id = 'mcTopKpiContainer';
             topContainer.className = 'mc-top-kpi-container';
-            
+
             originalHero.parentNode.insertBefore(topContainer, originalHero);
-            
+
             const inHandHero = document.createElement('div');
             inHandHero.id = 'inHandTopCard';
             inHandHero.className = 'mc-inhand-hero-card';
@@ -87,10 +178,8 @@
     }
 
     function updateInHandCard() {
-        // স্ট্রাকচার নিশ্চিত করা
         initTopKpiStructure();
 
-        // পুরনো কার্ড গ্রিড থেকে ক্লিন করা
         const oldGridCard = document.getElementById('inHandSummaryCard');
         if (oldGridCard) oldGridCard.remove();
 
@@ -99,8 +188,8 @@
         const accounts = store.accounts || window.accounts || [];
         const balanceStore = store.balanceStore || window.balanceStore || {};
 
-        // ডেটা যদি এখনও লোড না হয়ে থাকে, তাহলে অসম্পূর্ণ সংখ্যা রেন্ডার করবে না
         if (!categories.length || !accounts.length || Object.keys(balanceStore).length === 0) {
+            applyPrivacyFilter();
             return;
         }
 
@@ -158,12 +247,13 @@
         if (amtEl) {
             amtEl.innerText = formattedAmount;
         }
+
+        // ব্যালেন্স ব্লার বজায় রাখা
+        applyPrivacyFilter();
     }
 
-    // গ্লোবালি এক্সপোজ করা যাতে ড্যাশবোর্ড আপডেট হলেই এটি স্বয়ংক্রিয়ভাবে কল হতে পারে
     window.updateInHandCard = updateInHandCard;
 
-    // হুকিং: মূল ড্যাশবোর্ড কার্ড আপডেট ফাংশন রান হলেই যেন এটি সরাসরি রান হয়
     const checkAndHook = setInterval(() => {
         if (typeof window.updateDashboardCards === 'function') {
             const originalUpdateDashboard = window.updateDashboardCards;
@@ -176,6 +266,5 @@
         }
     }, 100);
 
-    // ব্যাকআপ টাইমার (মাত্র ১টি পরিষ্কার ইন্টারভাল রাখা হয়েছে)
-    setInterval(updateInHandCard, 2000);
+    setInterval(updateInHandCard, 1500);
 })();

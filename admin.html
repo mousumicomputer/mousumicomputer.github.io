@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -1730,44 +1730,6 @@
                         </a>
                     </li>
 
-                    <!-- PARENT MENU: BALANCE MANAGEMENT -->
-                    <li class="menu-item" id="menu-bal-parent">
-                        <a onclick="toggleParentMenu('menu-bal-parent')">
-                            <span class="menu-link-inner"><i class="fa-solid fa-wallet"></i> <span>Balance Management</span></span>
-                            <i class="fa-solid fa-chevron-down chevron-icon"></i>
-                        </a>
-                        <ul class="submenu-list">
-                            <li class="submenu-item" id="sub-bank-acc">
-                                <a onclick="openBalanceCategoryByName('Bank Accounts')"><i class="fa-solid fa-angle-right"></i> <span>Bank Accounts</span></a>
-                            </li>
-                            <li class="submenu-item" id="sub-pers-acc">
-                                <a onclick="openBalanceCategoryByName('Personal Accounts')"><i class="fa-solid fa-angle-right"></i> <span>Personal Accounts</span></a>
-                            </li>
-                            <li class="submenu-item" id="sub-agent-acc">
-                                <a onclick="openBalanceCategoryByName('Agent Accounts')"><i class="fa-solid fa-angle-right"></i> <span>Agent Accounts</span></a>
-                            </li>
-                            <li class="submenu-item" id="sub-recharge-acc">
-                                <a onclick="openBalanceCategoryByName('Recharge Balances')"><i class="fa-solid fa-angle-right"></i> <span>Recharge Accounts</span></a>
-                            </li>
-                        </ul>
-                    </li>
-
-                    <!-- PARENT MENU: INVENTORY MANAGEMENT -->
-                    <li class="menu-item" id="menu-inv-parent">
-                        <a onclick="toggleParentMenu('menu-inv-parent')">
-                            <span class="menu-link-inner"><i class="fa-solid fa-boxes-stacked"></i> <span>Inventory Management</span></span>
-                            <i class="fa-solid fa-chevron-down chevron-icon"></i>
-                        </a>
-                        <ul class="submenu-list">
-                            <li class="submenu-item" id="sub-cash-inv">
-                                <a onclick="switchMainTab('cash-inventory')"><i class="fa-solid fa-angle-right"></i> <span>Cash Inventory</span></a>
-                            </li>
-                            <li class="submenu-item" id="sub-card-inv">
-                                <a onclick="switchMainTab('card-inventory')"><i class="fa-solid fa-angle-right"></i> <span>Card Inventory</span></a>
-                            </li>
-                        </ul>
-                    </li>
-
                     <!-- PARENT MENU: CUSTOMER MANAGEMENT -->
                     <li class="menu-item" id="menu-cust-parent">
                         <a onclick="toggleParentMenu('menu-cust-parent')">
@@ -1777,18 +1739,6 @@
                         <ul class="submenu-list">
                             <li class="submenu-item" id="sub-cust-list">
                                 <a onclick="switchCustomerSubSection('cust-list-section')"><i class="fa-solid fa-angle-right"></i> <span>Customer List</span></a>
-                            </li>
-                            <li class="submenu-item" id="sub-cust-tx">
-                                <a onclick="switchCustomerSubSection('cust-tx-section')"><i class="fa-solid fa-angle-right"></i> <span>New Transaction</span></a>
-                            </li>
-                            <li class="submenu-item" id="sub-cust-ledger">
-                                <a onclick="switchCustomerSubSection('cust-ledger-section')"><i class="fa-solid fa-angle-right"></i> <span>Customer Ledger</span></a>
-                            </li>
-                            <li class="submenu-item" id="sub-cust-due">
-                                <a onclick="switchCustomerSubSection('cust-due-section')"><i class="fa-solid fa-angle-right"></i> <span>Due Summary</span></a>
-                            </li>
-                            <li class="submenu-item" id="sub-cust-reports">
-                                <a onclick="switchCustomerSubSection('cust-reports-section')"><i class="fa-solid fa-angle-right"></i> <span>Reports</span></a>
                             </li>
                         </ul>
                     </li>
@@ -1934,13 +1884,6 @@
         </div>
     </div>
 
-    <!-- ব্যালেন্স এবং ইনভেন্টরি প্যানেলগুলো -->
-    <div class="view-panel" id="balance-view">
-        <div class="erp-form-card"><div class="erp-form-header"><span id="erpFormTitle">Update Balance</span></div><form id="balanceUpdateForm"><div id="formFieldsContainer"></div><button type="submit" class="btn-submit" style="margin-top:20px;">Save Balance</button></form></div>
-    </div>
-    <div class="view-panel" id="cash-inventory-view">
-        <div class="erp-form-card"><div class="erp-form-header"><span>Cash Inventory Management</span></div><div class="table-container"><table><thead><tr><th>Denomination</th><th>Qty</th><th>Amount</th></tr></thead><tbody id="cashDenomTableBody"></tbody></table></div><div style="margin-top:20px; font-weight:800;">Grand Total: <span id="grandTotalCashVal">৳ 0.00</span></div><button class="btn-submit" onclick="saveCashInventory()" style="background:#10b981; margin-top:10px;">Save Cash</button></div>
-    </div>
     <div class="view-panel" id="card-inventory-view">
         <div class="erp-form-card"><div class="erp-form-header"><span>Card Inventory Audit</span></div><div id="operatorAccordions"></div><div style="margin-top:20px; font-weight:800;">Total Card Value: <span id="grandTotalCardsVal">৳ 0.00</span></div><button class="btn-submit" onclick="saveTodayInventory()" style="background:#10b981; margin-top:10px;">Save Inventory</button></div>
     </div>

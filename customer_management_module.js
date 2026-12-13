@@ -1,4 +1,4 @@
-/* ==========================================================
+﻿/* ==========================================================
    ENTERPRISE CUSTOMER MANAGEMENT & DEDICATED NEW ENTRY MODULE
    Features: Dedicated New Customer & Correction Section, Tabular Layout,
              Top-Right Photo Frame, Search Bar & Edit, Standalone PDF
@@ -624,7 +624,7 @@ window.renderCustomerListTable = function() {
 
     const fmt = (num) => '৳ ' + (parseFloat(num) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-    container.innerHTML = `
+    if (!document.getElementById("customerCardList")) container.innerHTML = `
         <div class="corp-kpi-grid">
             <div class="corp-kpi-card">
                 <div class="corp-kpi-header">
@@ -679,6 +679,7 @@ window.renderCustomerListTable = function() {
 
     const cardList = document.getElementById('customerCardList');
     if (!cardList) return;
+    cardList.innerHTML = '';
 
     if (filtered.length === 0) {
         cardList.innerHTML = `<div style="text-align: center; color: #94a3b8; padding: 50px; background: #fff; border-radius: 12px; border: 1.5px solid #e2e8f0;">কোনো গ্রাহক পাওয়া যায়নি।</div>`;
@@ -774,9 +775,9 @@ function renderNewCustomerHTMLInto(container) {
                                 </td>
                             </tr>
                             <tr>
-                                <th>Phone Number *</th>
+                                <th>Phone Number</th>
                                 <td>
-                                    <input type="tel" id="ncCustPhone" class="nc-input" placeholder="01XXXXXXXXX" required>
+                                    <input type="tel" id="ncCustPhone" class="nc-input" placeholder="01XXXXXXXXX">
                                 </td>
                             </tr>
                             <tr>
@@ -939,8 +940,8 @@ window.handleNewCustomerSubmit = async function(e) {
     const address = document.getElementById('ncCustAddress').value.trim();
     const openingBalance = parseFloat(document.getElementById('ncCustDue').value) || 0;
 
-    if (!name || !phone) {
-        if (typeof showToast === 'function') showToast("Please enter customer name & phone!", "warning");
+    if (!name) {
+        if (typeof showToast === 'function') showToast("Please enter customer name!", "warning");
         return;
     }
 
