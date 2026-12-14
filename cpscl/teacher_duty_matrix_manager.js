@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    MODULE  : CPSCL Academic ERP — Teacher Evaluation & Duty Matrix Register
    VERSION : 2.1
    PATH    : cpscl/teacher_duty_matrix_manager.js
@@ -719,7 +719,7 @@
             const li = document.createElement("li");
             li.innerHTML = `
                 <a class="trust-sub-link" id="te-link-duty-matrix" onclick="window.openTeacherDutyMatrix(this)">
-                    <span class="trust-sub-indicator" style="background:#2563eb;"></span>
+                    <span class="trust-sub-indicator"></span>
                     <span>Teacher Duty Matrix Register</span>
                 </a>`;
             fallbackMenu.appendChild(li);

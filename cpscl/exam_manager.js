@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    MODULE: CPSCL
    SUB-SECTION: Exam & Dynamic Student Group Management Suite (v14.0 Safe-Merge Shield)
    Path: cpscl/exam_manager.js
@@ -162,13 +162,13 @@
         if (document.getElementById('trust-cpscl-exam-module-root')) return;
 
         const examLi = document.createElement('li');
-        examLi.className = 'trust-module-wrapper expanded';
+        examLi.className = 'trust-module-wrapper';
         examLi.id = 'trust-cpscl-exam-module-root';
 
         examLi.innerHTML = `
             <a class="trust-parent-btn" onclick="window.toggleCPSCLExamModule()">
                 <div class="trust-parent-left">
-                    <i class="fa-solid fa-graduation-cap" style="color: #2563eb;"></i>
+                    <i class="fa-solid fa-graduation-cap"></i>
                     <span>Exam Manager</span>
                 </div>
                 <i class="fa-solid fa-chevron-down chevron-arrow"></i>
@@ -176,7 +176,7 @@
 
             <ul class="trust-submenu-box" id="trust-exam-submenu-items">
                 <li>
-                    <a class="trust-sub-link active" id="sub-link-create-exam" onclick="window.switchCPSCLExamSubTab(this, 'create-exam')">
+                    <a class="trust-sub-link" id="sub-link-create-exam" onclick="window.switchCPSCLExamSubTab(this, 'create-exam')">
                         <span class="trust-sub-indicator"></span>
                         <span>Create Exam</span>
                     </a>
@@ -187,10 +187,7 @@
         studentRegModule.parentNode.insertBefore(examLi, studentRegModule.nextSibling);
     }
 
-    window.toggleCPSCLExamModule = function () {
-        const wrapper = document.getElementById('trust-cpscl-exam-module-root');
-        if (wrapper) wrapper.classList.toggle('expanded');
-    };
+    /* toggleCPSCLExamModule centralized in cpscl_core/sidebar.js */
 
     window.switchCPSCLExamSubTab = function (element, tabKey) {
         document.querySelectorAll('.trust-sub-link').forEach(link => link.classList.remove('active'));
@@ -382,7 +379,7 @@
 
                                     <div class="em-form-group" style="margin-top: 25px; border-top: 2px solid #f1f5f9; padding-top: 18px;">
                                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                                            <label style="margin:0;"><i class="fa-solid fa-layer-group" style="color: #2563eb;"></i> Groups Structure</label>
+                                            <label style="margin:0;"><i class="fa-solid fa-layer-group" style="color: #059669;"></i> Groups Structure</label>
                                             <button type="button" class="em-btn-add" onclick="window.addEMGroupRuleRow()"><i class="fa-solid fa-plus"></i> Add Group</button>
                                         </div>
                                         <span style="font-size: 0.75rem; color: #64748b; margin-bottom: 12px;">Default: Group A (Top 40 Merit) and Group B (41-Rest Merit)</span>

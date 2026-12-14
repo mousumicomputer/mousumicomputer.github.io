@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    MODULE  : CPSCL Academic ERP — Teacher Evaluation & Audit Suite
    VERSION : 3.0  (Enterprise Audit & Evaluation Edition)
    PATH    : cpscl/teacher_evaluation_manager.js
@@ -482,9 +482,9 @@
         const li = document.createElement("li");
         li.id = "te-parent-menu";
         li.innerHTML = `
-            <a class="trust-sub-link" style="font-weight:800;cursor:pointer;"
+            <a class="trust-sub-link"
                onclick="document.getElementById('te-submenu').style.display=document.getElementById('te-submenu').style.display==='none'?'block':'none'">
-                <span class="trust-sub-indicator" style="background:#7c3aed;"></span>
+                <span class="trust-sub-indicator"></span>
                 <span style="color:#7c3aed;">Teacher Evaluation &amp; Audit</span>
             </a>
             <ul id="te-submenu" style="list-style:none;padding-left:14px;margin:0;display:none;">

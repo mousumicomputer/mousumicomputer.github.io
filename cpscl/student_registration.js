@@ -13,24 +13,7 @@
         style.id = 'cpscl-full-bundle-style';
         style.innerHTML = `
             /* সাইডবার ডিজাইন */
-            .trust-section-label { font-size: 11px !important; font-weight: 800 !important; color: #8c98a4 !important; text-transform: uppercase !important; letter-spacing: 0.8px !important; padding: 18px 18px 6px 18px !important; display: block; }
-            .trust-module-wrapper { margin: 4px 0 !important; list-style: none !important; position: relative; transition: all 0.25s ease; }
-            .trust-module-wrapper.expanded { border-left: 4px solid #2563eb !important; }
-            .trust-parent-btn { display: flex !important; align-items: center !important; justify-content: space-between !important; padding: 12px 18px !important; color: #374151 !important; background-color: transparent !important; font-size: 13.5px !important; font-weight: 600 !important; cursor: pointer !important; text-decoration: none !important; transition: background 0.2s ease, color 0.2s ease; }
-            .trust-module-wrapper.expanded .trust-parent-btn { background-color: #e5e7eb !important; color: #1f2937 !important; }
-            .trust-parent-btn:hover { background-color: #e5e7eb !important; color: #111827 !important; }
-            .trust-parent-left { display: flex !important; align-items: center !important; gap: 12px !important; }
-            .trust-parent-left i { font-size: 15px !important; color: #4b5563 !important; }
-            .trust-parent-btn .chevron-arrow { font-size: 11px !important; color: #6b7280 !important; transition: transform 0.3s ease; }
-            .trust-module-wrapper.expanded .chevron-arrow { transform: rotate(180deg) !important; }
-            .trust-submenu-box { list-style: none !important; padding: 6px 0 !important; margin: 0 !important; background-color: #f8fafc !important; display: none; flex-direction: column !important; }
-            .trust-module-wrapper.expanded .trust-submenu-box { display: flex !important; }
-            .trust-sub-link { display: flex !important; align-items: center !important; padding: 10px 18px 10px 24px !important; color: #4b5563 !important; font-size: 13px !important; font-weight: 500 !important; text-decoration: none !important; cursor: pointer !important; transition: all 0.2s ease !important; position: relative; }
-            .trust-sub-indicator { width: 3.5px !important; height: 18px !important; background-color: transparent !important; border-radius: 2px !important; margin-right: 12px !important; display: inline-block !important; transition: background-color 0.2s ease !important; }
-            .trust-sub-link:hover { color: #2563eb !important; background-color: #f1f5f9 !important; }
-            .trust-sub-link:hover .trust-sub-indicator { background-color: #2563eb !important; }
-            .trust-sub-link.active { color: #2563eb !important; font-weight: 600 !important; }
-            .trust-sub-link.active .trust-sub-indicator { background-color: #2563eb !important; }
+            /* সাইডবার ডিজাইন স্থায়ীভাবে ডিলিট করা হয়েছে -> cpscl_core/sidebar.css */
 
             /* ১:১ স্ক্রিন সিএসএস */
             .stu-page-wrapper { padding: 10px 5px; font-family: 'Plus Jakarta Sans', sans-serif; }
@@ -85,7 +68,7 @@
         sectionHeader.innerText = 'CPSCL';
 
         const moduleLi = document.createElement('li');
-        moduleLi.className = 'trust-module-wrapper expanded';
+        moduleLi.className = 'trust-module-wrapper';
         moduleLi.id = 'trust-cpscl-module-root';
 
         moduleLi.innerHTML = `
@@ -99,7 +82,7 @@
 
             <ul class="trust-submenu-box" id="trust-submenu-items">
                 <li>
-                    <a class="trust-sub-link active" id="sub-link-student-reg" onclick="switchTrustSubTab(this, 'student-reg')">
+                    <a class="trust-sub-link" id="sub-link-student-reg" onclick="switchTrustSubTab(this, 'student-reg')">
                         <span class="trust-sub-indicator"></span>
                         <span>Student Registration</span>
                     </a>
@@ -117,10 +100,7 @@
         menuList.appendChild(moduleLi);
     }
 
-    window.toggleTrustModule = function () {
-        const wrapper = document.getElementById('trust-cpscl-module-root');
-        if (wrapper) wrapper.classList.toggle('expanded');
-    };
+    /* toggleTrustModule centralized in cpscl_core/sidebar.js */
 
     window.switchTrustSubTab = function (element, tabKey) {
         document.querySelectorAll('.trust-sub-link').forEach(link => link.classList.remove('active'));

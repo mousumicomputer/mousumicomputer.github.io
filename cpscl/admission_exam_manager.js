@@ -115,8 +115,8 @@
         const li = document.createElement('li');
         li.innerHTML = `
             <a class="trust-sub-link" id="sub-link-admission-exam" onclick="window.openAdmissionExamView(this)">
-                <span class="trust-sub-indicator" style="background: #2563eb;"></span>
-                <span style="font-weight: 700; color: #2563eb;">Admission Exam</span>
+                <span class="trust-sub-indicator"></span>
+                <span>Admission Exam</span>
             </a>
         `;
         subList.appendChild(li);

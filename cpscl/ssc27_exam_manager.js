@@ -348,8 +348,8 @@
         const li = document.createElement('li');
         li.innerHTML = `
             <a class="trust-sub-link" id="sub-link-ssc27-exam" onclick="window.openSSC27ExamView(this)">
-                <span class="trust-sub-indicator" style="background: #059669;"></span>
-                <span style="font-weight: 700; color: #059669;">SSC 27 Preparatory</span>
+                <span class="trust-sub-indicator"></span>
+                <span>SSC 27 Preparatory</span>
             </a>
         `;
         subList.appendChild(li);
@@ -1001,7 +1001,9 @@
                 "General Science",
                 "History of Bangladesh & World Civilization",
                 "Geography & Environment",
-                "Civics & Citizenship"
+                "Civics & Citizenship",
+                "Agriculture Studies",
+                "Home Science"
             ];
         }
 
@@ -1012,7 +1014,9 @@
                 "General Science",
                 "Accounting",
                 "Finance & Banking",
-                "Business Entrepreneurship"
+                "Business Entrepreneurship",
+                "Agriculture Studies",
+                "Home Science"
             ];
         }
 
