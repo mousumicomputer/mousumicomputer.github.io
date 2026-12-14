@@ -1,4 +1,4 @@
-/**
+﻿/**
  * CPSCL Academic Evaluation Module - Bulletproof Multi-Department Manager
  * File: cpscl_evaluation.js
  * Architecture: End-to-End Exam Lifecycle, Admin Override & Dynamic Tabulation
@@ -241,12 +241,12 @@
         evalLi.innerHTML = `
             <a onclick="window.toggleExamMenu(event)">
                 <span class="menu-link-inner">${ICONS.pen} <span>Exam Evaluation</span></span>
-                <span id="exam-chevron-icon" style="transition:0.2s; display:inline-block;">▾</span>
+                <i class="fa-solid fa-chevron-down chevron-icon" id="exam-chevron-icon"></i>
             </a>
-            <ul class="submenu-list" id="exam-submenu-list" style="display: none;">
+            <ul class="submenu-list" id="exam-submenu-list">
                 <li class="submenu-item"><a onclick="window.switchExamSubSection('eval-student-sec')">${ICONS.users} <span>Student Directory</span></a></li>
                 <li class="submenu-item"><a onclick="window.switchExamSubSection('eval-config-sec')">${ICONS.sliders} <span>Exam Manager</span></a></li>
-                <li class="submenu-item"><a onclick="window.switchExamSubSection('eval-admin-entry-sec')" style="color:#16a34a; font-weight:700;">${ICONS.pen} <span>Admin Mark Entry</span></a></li>
+                <li class="submenu-item"><a onclick="window.switchExamSubSection('eval-admin-entry-sec')">${ICONS.pen} <span>Admin Mark Entry</span></a></li>
                 <li class="submenu-item"><a onclick="window.switchExamSubSection('eval-tab-sec')">${ICONS.table} <span>Live Tabulation</span></a></li>
                 <li class="submenu-item"><a onclick="window.switchExamSubSection('eval-regroup-sec')">${ICONS.star} <span>Merit & Grouping</span></a></li>
                 <li class="submenu-item"><a onclick="window.switchExamSubSection('eval-archive-sec')">${ICONS.box} <span>Exam Archives</span></a></li>
@@ -608,15 +608,8 @@
     window.toggleExamMenu = function (e) {
         if (e) e.preventDefault();
         const sub = document.getElementById('exam-submenu-list');
-        const chevron = document.getElementById('exam-chevron-icon');
-        if (!sub) return;
-        if (sub.style.display === 'flex') {
-            sub.style.display = 'none';
-            if (chevron) chevron.style.transform = 'rotate(0deg)';
-        } else {
-            sub.style.display = 'flex';
-            sub.style.flexDirection = 'column';
-            if (chevron) chevron.style.transform = 'rotate(180deg)';
+        if (sub && sub.parentElement && typeof window.toggleParentMenu === 'function') {
+            window.toggleParentMenu(sub.parentElement);
         }
     };
 

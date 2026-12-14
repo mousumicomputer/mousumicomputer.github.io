@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Mousumi Computer ERP - Daily Liquid Asset, Balance & Income Hub
  * File: daily_asset_input_module.js
  * Feature: Multi-Device Permanent Cloud Sync, Clean 0.00 on New Day,
@@ -375,7 +375,7 @@
                     <span class="chevron-icon"><i class="fa fa-chevron-down"></i></span>
                 </a>
                 <ul class="submenu-list">
-                    <li class="submenu-item active" id="sub-asset-entry">
+                    <li class="submenu-item" id="sub-asset-entry">
                         <a onclick="window.switchAssetHubSubTab('entry')">
                             <span><i class="fa fa-chevron-right" style="font-size: 9px; margin-right: 6px; opacity: 0.7;"></i>Balance Entry</span>
                         </a>

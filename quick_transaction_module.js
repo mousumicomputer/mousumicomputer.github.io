@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Mousumi Computer - Quick Transaction Module (Bulletproof Firebase Integration)
  * Refactored: Compact Elegant UI matching ai_studio_code.html design
  * - Segmented tabs in header, 2-row grid, inline date pills, auto-width save button
@@ -1255,7 +1255,7 @@
                 const li = document.createElement('li');
                 li.className = 'submenu-item';
                 li.id = 'sub-cust-quick-tx';
-                li.innerHTML = `<a onclick="window.openCleanQuickTxSection()" style="color: #10b981; font-weight: 700;"><i class="fa-solid fa-bolt"></i> <span>Quick Transaction ⚡</span></a>`;
+                li.innerHTML = `<a onclick="window.openCleanQuickTxSection()"><i class="fa-solid fa-bolt"></i> <span>Quick Transaction ⚡</span></a>`;
                 
                 const secondChild = subList.children[1];
                 if (secondChild) subList.insertBefore(li, secondChild);

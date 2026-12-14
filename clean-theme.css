@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    MOUSUMI COMPUTER - DASHBOARD ONLY WELCOME TITLE (ENGLISH & MINIMAL)
    ========================================================================== */
 
@@ -37,90 +37,11 @@ body {
 }
 
 /* ---------------- ১. সাইডবার ---------------- */
-.sidebar {
-    background: var(--sidebar-bg) !important;
-    border-right: 1.5px solid #e2e8f0 !important;
-    box-shadow: 2px 0 10px rgba(0, 0, 0, 0.02) !important;
-    width: 255px !important;
-}
+/* .sidebar background override removed -> managed by cpscl_core/sidebar.css */
 
-.brand-logo {
-    background: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-    border-radius: 14px !important;
-    padding: 10px 12px !important;
-    margin: 5px 8px 20px 8px !important;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.02) !important;
-}
+/* Brand logo and menu header styles moved to cpscl_core/sidebar.css */
 
-.brand-text h3 {
-    color: #0f172a !important;
-    font-weight: 800 !important;
-    font-size: 1.1rem !important;
-}
-
-.brand-text span {
-    color: var(--primary) !important;
-    font-weight: 700 !important;
-    font-size: 0.7rem !important;
-    letter-spacing: 0.5px !important;
-}
-
-.menu-list::before {
-    content: "MAIN MENU";
-    display: block;
-    font-size: 0.68rem;
-    font-weight: 800;
-    color: #94a3b8;
-    letter-spacing: 0.8px;
-    padding: 8px 14px 8px 14px;
-}
-
-.menu-item a {
-    color: #475569 !important;
-    font-weight: 600 !important;
-    font-size: 0.88rem !important;
-    padding: 11px 15px !important;
-    border-radius: 12px !important;
-    transition: all 0.2s ease !important;
-}
-
-.menu-item a:hover {
-    background-color: #ffffff !important;
-    color: var(--primary) !important;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03) !important;
-}
-
-.menu-item.active > a {
-    background: #ffffff !important;
-    color: var(--primary) !important;
-    font-weight: 800 !important;
-    border-radius: 12px !important;
-    border-left: 4px solid var(--primary) !important;
-    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.08) !important;
-}
-
-.menu-item.active > a i {
-    color: var(--primary) !important;
-}
-
-.submenu-list {
-    background: rgba(255, 255, 255, 0.6) !important;
-    border-radius: 10px !important;
-    margin: 4px 6px !important;
-    padding: 6px 12px !important;
-}
-
-.submenu-item a {
-    font-size: 0.82rem !important;
-    color: #64748b !important;
-    padding: 8px 10px !important;
-}
-
-.submenu-item.active a, .submenu-item a:hover {
-    color: var(--primary) !important;
-    font-weight: 700 !important;
-}
+/* Legacy menu & submenu styles removed -> now centrally managed by cpscl_core/sidebar.css */
 
 /* ---------------- ২. টপ ন্যাভবার ও ড্যাশবোর্ড স্পেসিফিক টাইটেল ---------------- */
 .top-navbar {
@@ -345,13 +266,7 @@ body {
     }
 
     /* সাইডবার: স্বাধীন স্ক্রলিং */
-    .sidebar {
-        height: 100vh !important;
-        max-height: 100vh !important;
-        overflow-y: auto !important;
-        overflow-x: hidden !important;
-        flex-shrink: 0 !important;
-    }
+    /* .sidebar scroll override removed -> managed by cpscl_core/sidebar.css */
 
     /* মূল ড্যাশবোর্ড বডি: স্বাধীন স্ক্রলিং */
     .main-wrapper {
@@ -372,24 +287,17 @@ body {
 }
 
 /* আধুনিক স্লিম ও দৃষ্টিনন্দন স্ক্রলবার (Chrome, Edge, Safari) */
-.sidebar::-webkit-scrollbar,
 .main-wrapper::-webkit-scrollbar {
     width: 6px;
 }
 
-.sidebar::-webkit-scrollbar-track,
 .main-wrapper::-webkit-scrollbar-track {
     background: transparent;
 }
 
-.sidebar::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
-    border-radius: 10px;
-}
 
-.sidebar::-webkit-scrollbar-thumb:hover {
-    background: #94a3b8;
-}
+
+
 
 .main-wrapper::-webkit-scrollbar-thumb {
     background: #cbd5e1;
@@ -401,7 +309,7 @@ body {
 }
 
 /* Firefox স্ক্রলবার সাপোর্ট */
-.sidebar, .main-wrapper {
+.main-wrapper {
     scrollbar-width: thin;
     scrollbar-color: #cbd5e1 transparent;
 }

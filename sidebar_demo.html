@@ -1,0 +1,173 @@
+﻿<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <title>CPSCL Sidebar Design Demo</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { background: #f1f5f9; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 25px; }
+    
+    .demo-bar {
+      background: white; padding: 12px 24px; border-radius: 50px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.06); margin-bottom: 25px;
+      display: flex; gap: 12px; align-items: center;
+    }
+    .demo-bar span { font-weight: 600; color: #475569; font-size: 14px; margin-right: 8px; }
+    .theme-btn {
+      border: 1px solid #e2e8f0; background: white; padding: 8px 18px;
+      border-radius: 30px; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .theme-btn:hover { transform: translateY(-1px); }
+    .theme-btn.active { background: #0f766e; color: white; border-color: #0f766e; }
+
+    .preview-stage {
+      display: flex; gap: 30px; width: 100%; max-width: 1100px;
+      background: white; border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+      overflow: hidden; min-height: 650px;
+    }
+
+    .sidebar { width: 280px; padding: 20px 14px; transition: all 0.3s ease; flex-shrink: 0; }
+    .content-dummy { flex: 1; padding: 40px; background: #f8fafc; display: flex; flex-direction: column; justify-content: center; align-items: center; color: #64748b; }
+
+    .brand-header { padding: 10px 12px 20px; display: flex; align-items: center; gap: 12px; }
+    .brand-logo { width: 36px; height: 36px; border-radius: 10px; background: #0f766e; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; }
+    .brand-text h3 { font-size: 15px; font-weight: 700; line-height: 1.2; }
+    .brand-text p { font-size: 11px; opacity: 0.7; }
+
+    .section-label { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; padding: 14px 12px 6px; }
+
+    .nav-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: all 0.2s ease; margin-bottom: 3px;
+    }
+    .nav-left { display: flex; align-items: center; gap: 12px; }
+    .nav-icon { width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
+
+    .sub-menu { padding-left: 28px; margin-top: 4px; margin-bottom: 6px; }
+    .sub-item {
+      padding: 8px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 500;
+      cursor: pointer; transition: all 0.2s ease; margin-bottom: 2px;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    /* THEME 1: Modern Soft Light */
+    body.theme-light .sidebar { background: #ffffff; border-right: 1px solid #eef2f6; }
+    body.theme-light .brand-text h3 { color: #1e293b; }
+    body.theme-light .section-label { color: #94a3b8; }
+    body.theme-light .nav-item { color: #475569; }
+    body.theme-light .nav-item:hover { background: #f1f5f9; color: #0f172a; transform: translateX(4px); }
+    body.theme-light .sub-item { color: #64748b; }
+    body.theme-light .sub-item:hover { background: #f8fafc; color: #0f172a; padding-left: 16px; }
+    body.theme-light .sub-item.active { background: #f0fdf4; color: #16a34a; font-weight: 700; border-left: 3px solid #16a34a; }
+
+    /* THEME 2: CPSCL Emerald Brand */
+    body.theme-emerald .sidebar { background: #f0fdfa; border-right: 1px solid #ccfbf1; }
+    body.theme-emerald .brand-logo { background: #0d9488; }
+    body.theme-emerald .brand-text h3 { color: #134e4a; }
+    body.theme-emerald .section-label { color: #0f766e; font-weight: 800; }
+    body.theme-emerald .nav-item { color: #115e59; }
+    body.theme-emerald .nav-item:hover { background: #ccfbf1; transform: translateX(4px); }
+    body.theme-emerald .sub-item { color: #134e4a; }
+    body.theme-emerald .sub-item:hover { background: #e6fffa; color: #042f2e; }
+    body.theme-emerald .sub-item.active { background: #0d9488; color: #ffffff; font-weight: 600; box-shadow: 0 4px 12px rgba(13,148,136,0.3); border-radius: 8px; }
+
+    /* THEME 3: Executive Dark */
+    body.theme-dark .sidebar { background: #0f172a; border-right: 1px solid #1e293b; }
+    body.theme-dark .brand-text h3 { color: #f8fafc; }
+    body.theme-dark .brand-text p { color: #64748b; }
+    body.theme-dark .section-label { color: #475569; }
+    body.theme-dark .nav-item { color: #94a3b8; }
+    body.theme-dark .nav-item:hover { background: #1e293b; color: #f8fafc; transform: translateX(4px); }
+    body.theme-dark .sub-item { color: #64748b; }
+    body.theme-dark .sub-item:hover { background: #1e293b; color: #cbd5e1; }
+    body.theme-dark .sub-item.active { background: #10b981; color: #ffffff; font-weight: 700; box-shadow: 0 4px 16px rgba(16,185,129,0.35); }
+  </style>
+</head>
+<body class="theme-emerald">
+
+  <div class="demo-bar">
+    <span>ডিজাইন দেখুন:</span>
+    <button class="theme-btn" onclick="setTheme('theme-light', this)">১. মডার্ন সফট লাইট</button>
+    <button class="theme-btn active" onclick="setTheme('theme-emerald', this)">২. CPSCL ব্র্যান্ড এমারেল্ড</button>
+    <button class="theme-btn" onclick="setTheme('theme-dark', this)">৩. এক্সিকিউটিভ ডার্ক</button>
+  </div>
+
+  <div class="preview-stage">
+    <div class="sidebar">
+      <div class="brand-header">
+        <div class="brand-logo">C</div>
+        <div class="brand-text">
+          <h3>CPSCL Admin</h3>
+          <p>Preparatory Suite</p>
+        </div>
+      </div>
+
+      <div class="section-label">General</div>
+      <div class="nav-item">
+        <div class="nav-left">
+          <div class="nav-icon">⚙️</div>
+          <div>Configuration</div>
+        </div>
+      </div>
+      <div class="nav-item">
+        <div class="nav-left">
+          <div class="nav-icon">📊</div>
+          <div>Report Center</div>
+        </div>
+        <div>›</div>
+      </div>
+
+      <div class="section-label">CPSCL Manager</div>
+      <div class="nav-item">
+        <div class="nav-left">
+          <div class="nav-icon">👤</div>
+          <div>Student Registration</div>
+        </div>
+        <div>›</div>
+      </div>
+
+      <div class="nav-item" style="font-weight: 700;">
+        <div class="nav-left">
+          <div class="nav-icon">🎓</div>
+          <div>Exam Manager</div>
+        </div>
+        <div>⌄</div>
+      </div>
+
+      <div class="sub-menu">
+        <div class="sub-item">Create Exam</div>
+        <div class="sub-item">Mark Entry</div>
+        <div class="sub-item">Live Tabulation</div>
+        <div class="sub-item">Student Progress Card</div>
+        <div class="sub-item active">✨ SSC 27 Preparatory</div>
+        <div class="sub-item">Admission Exam</div>
+        <div class="sub-item">Weekly Master Tabulation</div>
+      </div>
+
+      <div class="nav-item">
+        <div class="nav-left">
+          <div class="nav-icon">📚</div>
+          <div>Education & Digital</div>
+        </div>
+        <div>›</div>
+      </div>
+    </div>
+
+    <div class="content-dummy">
+      <h2>ড্যাশবোর্ডের মূল পেজ এখানে থাকবে</h2>
+      <p style="margin-top: 10px;">উপরে ১, ২ ও ৩ নম্বর বাটনে ক্লিক করে দেখুন সাইডবারটির স্টাইল কীভাবে পরিবর্তন হচ্ছে।</p>
+    </div>
+  </div>
+
+  <script>
+    function setTheme(themeName, btn) {
+      document.body.className = themeName;
+      document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+  </script>
+</body>
+</html>

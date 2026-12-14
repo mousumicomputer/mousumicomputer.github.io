@@ -361,147 +361,6 @@
         }
 
         /* ERP SIDEBAR */
-        .sidebar {
-            width: var(--sidebar-width);
-            background-color: var(--primary-dark);
-            color: #ffffff;
-            display: flex;
-            flex-direction: column;
-            padding: 20px 12px;
-            transition: all 0.3s ease-in-out;
-            z-index: 100;
-        }
-
-        .sidebar.collapsed {
-            margin-left: calc(-1 * var(--sidebar-width));
-        }
-
-        .brand-logo {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 10px 12px;
-            margin-bottom: 25px;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 12px;
-        }
-
-        .brand-logo-img-wrapper {
-            width: 40px;
-            height: 40px;
-            border-radius: 10px;
-            padding: 2px;
-            background: linear-gradient(135deg, #00a8ef, #10b981);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .brand-logo img {
-            width: 100%;
-            height: 100%;
-            border-radius: 8px;
-            object-fit: cover;
-            background: #fff;
-        }
-
-        .brand-text h3 {
-            font-size: 1rem;
-            font-weight: 700;
-            color: #ffffff;
-        }
-
-        .brand-text span {
-            font-size: 0.7rem;
-            color: #00a8ef;
-            font-weight: 600;
-            text-transform: uppercase;
-        }
-
-        .menu-list {
-            list-style: none;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .menu-item a {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 12px 14px;
-            color: #94a3b8;
-            text-decoration: none;
-            border-radius: 8px;
-            font-weight: 500;
-            font-size: 0.92rem;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        .menu-item a .menu-link-inner {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .menu-item a:hover {
-            background-color: rgba(255, 255, 255, 0.05);
-            color: #ffffff;
-        }
-
-        .menu-item.active > a {
-            background: linear-gradient(135deg, #00a8ef 0%, #0088e8 100%);
-            color: #ffffff;
-            box-shadow: 0 4px 12px rgba(0, 168, 239, 0.25);
-        }
-
-        /* SUBMENU STYLE */
-        .submenu-list {
-            list-style: none;
-            display: none;
-            padding-left: 20px;
-            margin-top: 4px;
-            margin-bottom: 6px;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .submenu-list.show {
-            display: flex;
-        }
-
-        .submenu-item a {
-            padding: 9px 12px;
-            font-size: 0.85rem;
-            color: #94a3b8;
-            border-radius: 6px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .submenu-item a:hover {
-            color: #ffffff;
-            background: rgba(255,255,255,0.08);
-        }
-
-        .submenu-item.active a {
-            color: #00a8ef;
-            font-weight: 700;
-            background: rgba(0, 168, 239, 0.1);
-        }
-
-        .chevron-icon {
-            transition: transform 0.3s;
-            font-size: 0.75rem;
-        }
-
-        .menu-item.open .chevron-icon {
-            transform: rotate(180deg);
-        }
-
         .main-wrapper {
             flex: 1;
             display: flex;
@@ -1648,6 +1507,8 @@
 
     </style>
 <link rel="stylesheet" href="clean-theme.css">
+    <link rel="stylesheet" href="cpscl_core/sidebar.css">
+    <script src="cpscl_core/sidebar.js"></script>
 </head>
 <body>
 
@@ -4477,11 +4338,7 @@ window.deleteDCRReport = function(reportId) {
 // ==========================================
 
 // ১. সাইডবার মেনু টগল (Parent Menu)
-window.toggleParentMenu = (id) => {
-    const m = document.getElementById(id);
-    const s = m.querySelector('.submenu-list');
-    if(s) s.classList.toggle('show');
-};
+/* ডুপ্লিকেট toggleParentMenu ডিলিট করা হয়েছে -> cpscl_core/sidebar.js */
 
 // ৩. প্রোফাইল মোডাল ওপেন করা (Screenshot 2 এর ডিজাইন)
 window.openProfileModal = function() {
@@ -4596,14 +4453,7 @@ document.getElementById('profileTrigger').addEventListener('click', (e) => {
             }
         }
 // হারানো মেনু ফাংশনগুলো পুনরুদ্ধার
-        window.toggleParentMenu = (id) => {
-            const m = document.getElementById(id);
-            if(m) {
-                const s = m.querySelector('.submenu-list');
-                if(s) s.classList.toggle('show');
-                m.classList.toggle('open');
-            }
-        };
+        /* ২য় ডুপ্লিকেট toggleParentMenu ডিলিট করা হয়েছে -> cpscl_core/sidebar.js */
       
         // পেজ পুরোপুরি তৈরি হলে সব ফাংশন চালু হবে
         window.addEventListener('DOMContentLoaded', initGlobalActions);

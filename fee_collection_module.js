@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Mousumi Computer ERP - Education & Digital Services Module (Enterprise Edition)
  * Clean Focused Terminal Edition:
  * - Text Selection & Copy Friendly (No more accidental row selection)
@@ -48,11 +48,10 @@
             font-family: 'Plus Jakarta Sans', 'Kalpurush', sans-serif !important;
         }
 
-        #menu-edu-parent .submenu-list { display: none !important; }
-        #menu-edu-parent.open > .submenu-list,
-        #menu-edu-parent .submenu-list.show { display: flex !important; flex-direction: column; }
-        #menu-edu-parent .chevron-icon { transition: transform 0.2s ease; }
-        #menu-edu-parent.open .chevron-icon { transform: rotate(180deg); }
+        
+        
+        
+        
 
         .edu-view-card {
             background: #ffffff;
@@ -489,7 +488,7 @@
             <li class="menu-item" id="menu-edu-parent">
                 <a onclick="toggleEduMenu()" style="cursor: pointer;">
                     <span class="menu-link-inner"><i class="fa-solid fa-graduation-cap"></i> <span>Education & Digital</span></span>
-                    <i class="fa-solid fa-chevron-down chevron-icon" style="font-size: 0.7rem;"></i>
+                    <i class="fa-solid fa-chevron-down chevron-icon"></i>
                 </a>
                 <ul class="submenu-list">
                     <li class="submenu-item"><a onclick="switchMainTab('edu-fee-form')"><i class="fa-solid fa-angle-right"></i> <span>Fee Collection</span></a></li>

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Mousumi Computer ERP - Daily Liquid Balance & Physical Audit Module
  * File: daily_liquid_report_module.js
  * Fixed: Historical Snapshot Data Fetching based on Selected Date,
@@ -85,7 +85,7 @@
                     <i class="fa-solid fa-chevron-down chevron-icon"></i>
                 </a>
                 <ul class="submenu-list">
-                    <li class="submenu-item active" id="sub-liquid-report">
+                    <li class="submenu-item" id="sub-liquid-report">
                         <a onclick="window.switchMainTab('liquid-audit')"><i class="fa-solid fa-angle-right"></i> <span>Daily Liquid Audit</span></a>
                     </li>
                 </ul>

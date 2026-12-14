@@ -1,4 +1,4 @@
-/**
+﻿/**
  * CPSCL Module - Multi-Template Architecture & Calibrated Print
  * Realtime Firebase Cloud Database Sync (Multi-Device Support)
  * Exact MS Word Match: Multiple 1.8 Line-Height & 10pt After-Spacing
@@ -130,7 +130,7 @@
                 <i class="fa-solid fa-chevron-down chevron-icon"></i>
             </a>
             <ul class="submenu-list">
-                <li class="submenu-item active" id="sub-cpscl-list">
+                <li class="submenu-item" id="sub-cpscl-list">
                     <a onclick="switchCPSCLSubSection('list')">
                         <i class="fa-solid fa-users"></i> <span>Student List</span>
                     </a>
