@@ -1,5 +1,5 @@
 ﻿/* ==========================================================================
-   CPSCL STUDENT MERIT CERTIFICATE - ENGLISH UI & LOCKED BENGALI CERTIFICATE
+   CPSCL STUDENT MERIT CERTIFICATE - BALANCED ORIGINAL LAYOUT + 1 ENTER SIGN SPACE
    ========================================================================== */
 #cpscl-merit-cert-view {
     padding: 10px 5px;
@@ -86,6 +86,33 @@
     align-items: center;
 }
 
+/* Theme Select Buttons */
+.theme-selector-box {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.theme-select-btn {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 2px solid #cbd5e1;
+    background: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: all 0.2s ease;
+}
+.theme-select-btn:hover { transform: translateY(-1px); }
+.theme-select-btn.active { box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+.theme-gold-btn.active { border-color: #5e4514; background: #f9f3e3; color: #5e4514; }
+.theme-silver-btn.active { border-color: #475569; background: #eef2f7; color: #334155; }
+.theme-bronze-btn.active { border-color: #78350f; background: #f7ebe1; color: #78350f; }
+
 /* English Form Controls */
 .mc-form-group { margin-bottom: 11px; }
 .mc-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -119,7 +146,7 @@
 .mc-btn-gold { background: #5e4514; color: white; }
 .mc-btn-gold:hover { background: #45320d; }
 .mc-btn-outline { background: white; color: #5e4514; border: 1.5px solid #5e4514; }
-.mc-btn-outline:hover { background: #fdfbf5; }
+.mc-btn-outline:hover { background: #f9f3e3; }
 
 /* Floating Print Button */
 .mc-floating-print-btn {
@@ -148,7 +175,7 @@
 }
 
 /* ==========================================================================
-   A4 LANDSCAPE PREVIEW CANVAS (১০০% নিখুঁত ফন্ট লক)
+   A4 LANDSCAPE CANVAS - ORIGINAL BALANCED PROPORTIONS
    ========================================================================== */
 .mc-preview-wrap {
     background: #475569;
@@ -160,69 +187,108 @@
     overflow-x: auto;
 }
 
-.cert-canvas { width: 1020px; height: 695px; background-color: var(--cert-bg, #fdfbf5); padding: 16px; box-shadow: 0 12px 35px rgba(0,0,0,0.45); flex-shrink: 0; box-sizing: border-box; transition: background-color 0.25s ease; }
+/* 3 Noticeable Themes */
+.cert-canvas.theme-gold {
+    --cert-accent: #5e4514;
+    --cert-bg: #f9f3e3;
+}
+.cert-canvas.theme-silver {
+    --cert-accent: #475569;
+    --cert-bg: #eef2f7;
+}
+.cert-canvas.theme-bronze {
+    --cert-accent: #78350f;
+    --cert-bg: #f7ebe1;
+}
 
-.border-outer { border: 4.5px solid var(--cert-accent, #5e4514); height: 100%; padding: 6px; box-sizing: border-box; transition: border-color 0.25s ease; }
+.cert-canvas {
+    width: 1020px;
+    height: 695px;
+    background-color: var(--cert-bg, #f9f3e3) !important;
+    padding: 16px;
+    box-shadow: 0 12px 35px rgba(0,0,0,0.45);
+    flex-shrink: 0;
+    box-sizing: border-box;
+    transition: background-color 0.25s ease;
+}
 
-.border-inner { border: 1.5px solid var(--cert-accent, #5e4514); height: 100%; padding: 20px 45px; display: flex; flex-direction: column; justify-content: space-between; text-align: center; box-sizing: border-box; transition: border-color 0.25s ease; }
+.border-outer {
+    border: 4.5px solid var(--cert-accent, #5e4514) !important;
+    height: 100%;
+    padding: 6px;
+    box-sizing: border-box;
+    transition: border-color 0.25s ease;
+}
 
-/* ১. শীর্ষ নীতিবাক্য */
+/* পূর্বের সুষম ফ্লেক্স ডিস্ট্রিবিউশন */
+.border-inner {
+    border: 1.5px solid var(--cert-accent, #5e4514) !important;
+    height: 100%;
+    padding: 14px 45px 16px 45px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between !important;
+    text-align: center;
+    box-sizing: border-box;
+    transition: border-color 0.25s ease;
+}
+
+/* শীর্ষ নীতিবাক্য */
 .motto-row, .motto-row * {
     display: flex;
     justify-content: space-between;
     font-family: 'Noto Serif Bengali', serif !important;
     font-size: 20px !important;
     font-weight: 700 !important;
-    color: #5e4514 !important;
+    color: var(--cert-accent, #5e4514) !important;
     padding: 0 15px;
 }
 
-/* প্রাতিষ্ঠানিক ক্রেস্ট */
+/* লোগো (পরিমিত ৭৮ পিক্সেল) */
 .crest {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    margin: 2px auto;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    margin: 2px auto !important;
+    text-align: center !important;
 }
-.crest-img {
-    width: 62px !important;
-    height: 62px !important;
-    max-width: 62px !important;
-    max-height: 62px !important;
+.crest img, .crest-img {
+    width: 78px !important;
+    height: 78px !important;
+    max-width: 78px !important;
+    max-height: 78px !important;
     object-fit: contain !important;
     display: block !important;
     margin: 0 auto !important;
 }
-.crest svg {
-    width: 62px;
-    height: 62px;
-    fill: #5e4514 !important;
-    margin: 0 auto;
-}
 
-/* ২. প্রতিষ্ঠানের নাম */
+/* প্রতিষ্ঠানের নাম (কমা ছাড়া) */
 .inst-name, .inst-name * {
     font-family: 'Noto Serif Bengali', serif !important;
     font-size: 25px !important;
     font-weight: 800 !important;
-    color: #5e4514 !important;
-    margin-top: 3px;
+    color: var(--cert-accent, #5e4514) !important;
+    margin-top: 2px;
 }
 
-/* ৩. মেধা সনদ - ক্যালিগ্রাফি */
+/* মেধা সনদ (সাইজ ৪৪px) */
 .cert-heading, .cert-heading * {
     font-family: 'Galada', cursive !important;
-    font-size: 52px !important;
+    font-size: 44px !important;
     font-weight: normal !important;
-    color: #5e4514 !important;
+    color: var(--cert-accent, #5e4514) !important;
     margin: 0;
     line-height: 1.15;
     text-shadow: 1px 1px 1px rgba(0,0,0,0.05);
 }
 
-/* ৪. স্থান ব্যাজ */
+.rank-badge-wrap {
+    margin: 2px auto 4px auto;
+}
+
+/* স্থান ব্যাজ */
 .rank-pill, .rank-pill * {
-    background-color: #5e4514 !important;
+    background-color: var(--cert-accent, #5e4514) !important;
     color: #ffffff !important;
     font-family: 'Noto Serif Bengali', serif !important;
     font-size: 19px !important;
@@ -230,18 +296,17 @@
     padding: 4px 42px;
     border-radius: 25px;
     display: inline-block;
-    margin: 5px auto;
 }
 
-/* ৫. মধ্যবর্তী বাক্য */
+/* মধ্যবর্তী বাক্য */
 .certify-line, .certify-line * {
     font-family: 'Tiro Bangla', serif !important;
     font-size: 19px !important;
     color: #222 !important;
-    margin: 4px 0 8px 0;
+    margin: 4px 0 6px 0;
 }
 
-/* ৬. শিক্ষার্থীর নাম */
+/* শিক্ষার্থীর নাম */
 .student-name, .student-name * {
     font-family: 'Noto Serif Bengali', serif !important;
     font-size: 24px !important;
@@ -253,12 +318,12 @@
     padding-bottom: 2px;
 }
 
-/* ৭. মেটা ইনফো */
+/* মেটা ইনফো */
 .meta-row, .meta-row * {
     font-family: 'Tiro Bangla', serif !important;
     font-size: 19px !important;
     color: #262626 !important;
-    margin: 10px 0;
+    margin: 8px 0;
 }
 .meta-val, .meta-val * {
     font-family: 'Noto Serif Bengali', serif !important;
@@ -268,7 +333,7 @@
     color: #000 !important;
 }
 
-/* ৮. বিবরণ প্যারাগ্রাফ */
+/* বিবরণ প্যারাগ্রাফ */
 .body-desc, .body-desc * {
     font-family: 'Tiro Bangla', serif !important;
     font-size: 18.5px !important;
@@ -279,33 +344,29 @@
 }
 .body-desc strong {
     font-family: 'Noto Serif Bengali', serif !important;
-    color: #5e4514 !important;
+    color: var(--cert-accent, #5e4514) !important;
     font-weight: 700 !important;
 }
 
-/* ৯. ফুটার স্বাক্ষর (কোর্স কো-অর্ডিনেটর, তারিখ, অধ্যক্ষ) - ১০০% ফন্ট লক */
-.footer-signatures,
-.footer-signatures *,
+/* ফুটার স্বাক্ষর (উপরে ঠিক ১ এন্টার / ২২px অতিরিক্ত ফাঁকা জায়গা) */
+.footer-signatures {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: 48px !important; /* ঠিক ১ এন্টার পরিমাণ স্পেস */
+    padding: 0 10px;
+}
+
 .sign-field,
 .sign-field *,
-#mcPrevCoordSign,
-#mcPrevVicePrinSign,
-#mcPrevPrinSign {
+.footer-signatures * {
     font-family: 'Tiro Bangla', serif !important;
     font-size: 17px !important;
     color: #222222 !important;
 }
 
-.footer-signatures {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    margin-top: 15px;
-    padding: 0 10px;
-}
-
 .sign-field {
-    width: 210px;
+    width: 215px;
     border-top: 1.5px solid #333 !important;
     padding-top: 6px;
     text-align: center;
@@ -324,76 +385,3 @@
 .mc-mini-btn.gold:hover { background: #fef3c7; }
 .mc-mini-btn.red { border-color: #ef4444; color: #ef4444; margin-left: 4px; }
 .mc-mini-btn.red:hover { background: #fef2f2; }
-/* Theme Select Buttons */
-.theme-selector-box {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 12px;
-}
-.theme-select-btn {
-    flex: 1;
-    padding: 8px 10px;
-    border-radius: 8px;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    border: 2px solid #cbd5e1;
-    background: #ffffff;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    transition: all 0.2s ease;
-}
-.theme-select-btn:hover { transform: translateY(-1px); }
-.theme-select-btn.active { box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
-.theme-gold-btn.active { border-color: #5e4514; background: #fdfbf5; color: #5e4514; }
-.theme-silver-btn.active { border-color: #475569; background: #f8fafc; color: #334155; }
-.theme-bronze-btn.active { border-color: #78350f; background: #fdf8f4; color: #78350f; }
-
-/* 3 Color Themes Engine */
-.cert-canvas {
-    --cert-accent: #5e4514;
-    --cert-bg: #fdfbf5;
-}
-.cert-canvas.theme-gold {
-    --cert-accent: #5e4514;
-    --cert-bg: #fdfbf5;
-}
-.cert-canvas.theme-silver {
-    --cert-accent: #475569;
-    --cert-bg: #f8fafc;
-}
-.cert-canvas.theme-bronze {
-    --cert-accent: #78350f;
-    --cert-bg: #fdf8f4;
-}
-
-.cert-canvas {
-    background-color: var(--cert-bg) !important;
-}
-.border-outer {
-    border: 4.5px solid var(--cert-accent) !important;
-}
-.border-inner {
-    border: 1.5px solid var(--cert-accent) !important;
-}
-.motto-row, .motto-row * {
-    color: var(--cert-accent) !important;
-}
-.crest svg {
-    fill: var(--cert-accent) !important;
-}
-.inst-name, .inst-name * {
-    color: var(--cert-accent) !important;
-}
-.cert-heading, .cert-heading * {
-    color: var(--cert-accent) !important;
-}
-.rank-pill, .rank-pill * {
-    background-color: var(--cert-accent) !important;
-    color: #ffffff !important;
-}
-.body-desc strong {
-    color: var(--cert-accent) !important;
-}
