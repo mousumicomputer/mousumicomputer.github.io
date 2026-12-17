@@ -1,6 +1,11 @@
 ﻿<!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>
+        window.__CORE_BASE = (window.location.protocol === 'file:') ? '' : 'https://smart-portal-core.github.io/';
+        window.__loadCoreCSS = function(p) { document.write('<link rel="stylesheet" href="' + window.__CORE_BASE + p + '">'); };
+        window.__loadCoreJS = function(p) { document.write('<script src="' + window.__CORE_BASE + p + '"><\/script>'); };
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Mousumi Computer - Dynamic Accounting & Inventory ERP</title>
@@ -1506,15 +1511,15 @@
 }
 
     </style>
-<link rel="stylesheet" href="clean-theme.css">
-    <link rel="stylesheet" href="cpscl_core/sidebar.css">
-    <link rel="stylesheet" href="cpscl/staff_certificate/cert_styles.css">
+    <script>window.__loadCoreCSS('clean-theme.css');</script>
+    <script>window.__loadCoreCSS('cpscl_core/sidebar.css');</script>
+    <script>window.__loadCoreCSS('cpscl/staff_certificate/cert_styles.css');</script>
         <!-- Google Fonts for Student Merit Certificate (মেধা সনদ) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Galada&family=Noto+Serif+Bengali:wght@500;600;700;800&family=Tiro+Bangla:ital@0;1&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="cpscl/merit_certificate/merit_cert_styles.css">
-    <script src="cpscl_core/sidebar.js"></script>
+    <script>window.__loadCoreCSS('cpscl/merit_certificate/merit_cert_styles.css');</script>
+    <script>window.__loadCoreJS('cpscl_core/sidebar.js');</script>
 </head>
 <body>
 
@@ -4582,74 +4587,75 @@ window.switchMainTab = (tab) => {
     }
 };
     </script>
-<script src="reports_module.js"></script>
-<script src="report_download_module.js"></script>
-<script src="historical_dcr_patch.js"></script>
-<script src="daily_income_report_module.js"></script>
+    <script>window.__loadCoreJS('reports_module.js');</script>
+    <script>window.__loadCoreJS('report_download_module.js');</script>
+    <script>window.__loadCoreJS('historical_dcr_patch.js');</script>
+    <script>window.__loadCoreJS('daily_income_report_module.js');</script>
 <!-- <script src="daily_closing_wizard_module.js?v=2"></script> -->
-<script src="quick_transaction_module.js"></script>
-<script src="fee_collection_module.js"></script>
-<script src="fee_receipt_fix_addon.js"></script>
-<script src="cpscl_module.js"></script>
-<script src="cpscl_pro_manager.js"></script>
+    <script>window.__loadCoreJS('quick_transaction_module.js');</script>
+    <script>window.__loadCoreJS('fee_collection_module.js');</script>
+    <script>window.__loadCoreJS('fee_receipt_fix_addon.js');</script>
+    <script>window.__loadCoreJS('cpscl_module.js');</script>
+    <script>window.__loadCoreJS('cpscl_pro_manager.js');</script>
 <script src="user_management_module.js"></script>
-<script src="monthly_report_standalone.js"></script>
-<script src="due_ledger_report_module.js"></script>
-<script src="cash_solvency_report_module.js"></script>
-<script src="daily_income_expense_ledger_module.js"></script>
-<script src="daily_capital_growth_ledger_module.js"></script>
-<script src="daily_audit_discrepancy_module.js"></script>
-<script src="customer_management_module.js"></script>
-<script src="edu_reports_standalone.js"></script>
-<script src="fee_legacy_importer.js"></script>
-<script src="dashboard_balance_addon.js"></script>
-<script src="account_inventory_manager.js"></script>
-<script src="daily_liquid_report_module.js"></script>
-<script src="daily_asset_input_module.js"></script>
-<script src="cpscl_evaluation.js"></script>
-<script src="cpscl_result_engine.js"></script>
-<script src="daily_collection_module.js"></script>
-<script src="examination/examination_main.js"></script>
-<script src="examination/examination_dashboard.js"></script>
-<script src="examination/academic_setup.js"></script>
-<script src="examination/subject_marks_setup.js"></script>
-<script src="cpscl_archive_pro.js"></script>
-<script src="edu_student_entry_addon.js"></script>
-<script src="paid_settlement_editor_addon.js"></script>
-<script src="cpscl/student_registration.js"></script>
-<script src="cpscl/registration_setup.js"></script>
-<script src="cpscl/student_create_manager.js"></script>
-<script src="cpscl/student_excel_manager.js"></script>
-<script src="cpscl/student_table_actions.js"></script>
+    <script>window.__loadCoreJS('monthly_report_standalone.js');</script>
+    <script>window.__loadCoreJS('due_ledger_report_module.js');</script>
+    <script>window.__loadCoreJS('cash_solvency_report_module.js');</script>
+    <script>window.__loadCoreJS('daily_income_expense_ledger_module.js');</script>
+    <script>window.__loadCoreJS('daily_capital_growth_ledger_module.js');</script>
+    <script>window.__loadCoreJS('daily_audit_discrepancy_module.js');</script>
+    <script>window.__loadCoreJS('customer_management_module.js');</script>
+    <script>window.__loadCoreJS('edu_reports_standalone.js');</script>
+    <script>window.__loadCoreJS('fee_legacy_importer.js');</script>
+    <script>window.__loadCoreJS('dashboard_balance_addon.js');</script>
+    <script>window.__loadCoreJS('account_inventory_manager.js');</script>
+    <script>window.__loadCoreJS('daily_liquid_report_module.js');</script>
+    <script>window.__loadCoreJS('daily_asset_input_module.js');</script>
+    <script>window.__loadCoreJS('cpscl_evaluation.js');</script>
+    <script>window.__loadCoreJS('cpscl_result_engine.js');</script>
+    <script>window.__loadCoreJS('daily_collection_module.js');</script>
+    <script>window.__loadCoreJS('examination/examination_main.js');</script>
+    <script>window.__loadCoreJS('examination/examination_dashboard.js');</script>
+    <script>window.__loadCoreJS('examination/academic_setup.js');</script>
+    <script>window.__loadCoreJS('examination/subject_marks_setup.js');</script>
+    <script>window.__loadCoreJS('cpscl_archive_pro.js');</script>
+    <script>window.__loadCoreJS('edu_student_entry_addon.js');</script>
+    <script>window.__loadCoreJS('paid_settlement_editor_addon.js');</script>
+    <script>window.__loadCoreJS('cpscl/student_registration.js');</script>
+    <script>window.__loadCoreJS('cpscl/registration_setup.js');</script>
+    <script>window.__loadCoreJS('cpscl/student_create_manager.js');</script>
+    <script>window.__loadCoreJS('cpscl/student_excel_manager.js');</script>
+    <script>window.__loadCoreJS('cpscl/student_table_actions.js');</script>
 
-<script src="cpscl/staff_certificate/cert_generator.js"></script>
-<script src="cpscl/staff_certificate/cert_directory.js"></script>
-<script src="cpscl/staff_certificate/cert_history.js"></script>
-<script src="cpscl/staff_certificate/cert_main.js"></script>
-<script src="cpscl/merit_certificate/merit_cert_generator.js"></script>
-<script src="cpscl/merit_certificate/merit_cert_excel.js"></script>
-<script src="cpscl/merit_certificate/merit_cert_main.js"></script>
-<script src="cpscl/exam_manager.js"></script>
-<script src="cpscl/mark_entry_manager.js"></script>
-<script src="cpscl/live_tabulation_manager.js"></script>
-<script src="cpscl/student_progress_card_manager.js"></script>
-<script src="pending_duplicate_addon.js"></script>
-<script src="cpscl/cpscl_master_data.js"></script>
-<script src="cpscl/ssc27_exam_manager.js"></script>
-<script src="cpscl/admission_exam_manager.js"></script>
-<script src="cpscl/teacher_evaluation_manager.js"></script>
-<script src="cpscl/teacher_duty_matrix_manager.js"></script>
-<script src="cpscl/weekly_tabulation_manager.js"></script>
+    <script>window.__loadCoreJS('cpscl/staff_certificate/cert_generator.js');</script>
+    <script>window.__loadCoreJS('cpscl/staff_certificate/cert_directory.js');</script>
+    <script>window.__loadCoreJS('cpscl/staff_certificate/cert_history.js');</script>
+    <script>window.__loadCoreJS('cpscl/staff_certificate/cert_main.js');</script>
+    <script>window.__loadCoreJS('cpscl/merit_certificate/merit_cert_generator.js');</script>
+    <script>window.__loadCoreJS('cpscl/merit_certificate/merit_cert_excel.js');</script>
+    <script>window.__loadCoreJS('cpscl/merit_certificate/merit_cert_main.js');</script>
+    <script>window.__loadCoreJS('cpscl/exam_manager.js');</script>
+    <script>window.__loadCoreJS('cpscl/mark_entry_manager.js');</script>
+    <script>window.__loadCoreJS('cpscl/live_tabulation_manager.js');</script>
+    <script>window.__loadCoreJS('cpscl/student_progress_card_manager.js');</script>
+    <script>window.__loadCoreJS('pending_duplicate_addon.js');</script>
+    <script>window.__loadCoreJS('cpscl/cpscl_master_data.js');</script>
+    <script>window.__loadCoreJS('cpscl/ssc27_exam_manager.js');</script>
+    <script>window.__loadCoreJS('cpscl/admission_exam_manager.js');</script>
+    <script>window.__loadCoreJS('cpscl/teacher_evaluation_manager.js');</script>
+    <script>window.__loadCoreJS('cpscl/teacher_duty_matrix_manager.js');</script>
+    <script>window.__loadCoreJS('cpscl/weekly_tabulation_manager.js');</script>
 <!-- ============================================================ -->
 <!-- PF & GRATUITY HUB — Modular Script Registration             -->
 <!-- Load order: settings → engine → excel → ledger → print → main -->
 <!-- ============================================================ -->
-<script src="pf_gratuity/pf_settings.js"></script>
-<script src="pf_gratuity/pf_calculation_engine.js"></script>
-<script src="pf_gratuity/pf_excel_manager.js"></script>
-<script src="pf_gratuity/pf_ledger_view.js"></script>
-<script src="pf_gratuity/pf_print_manager.js"></script>
-<script src="pf_gratuity/pf_main.js"></script>
+    <script>window.__loadCoreJS('pf_gratuity/pf_settings.js');</script>
+    <script>window.__loadCoreJS('pf_gratuity/pf_calculation_engine.js');</script>
+    <script>window.__loadCoreJS('pf_gratuity/pf_excel_manager.js');</script>
+    <script>window.__loadCoreJS('pf_gratuity/pf_ledger_view.js');</script>
+    <script>window.__loadCoreJS('pf_gratuity/pf_print_manager.js');</script>
+    <script>window.__loadCoreJS('pf_gratuity/pf_main.js');</script>
+    <script>window.__loadCoreJS('custom_modules_manifest.js?v=' + Date.now());</script>
 <script src="device_manager_module.js"></script>
 <script src="tenant_access_manager.js"></script>
 </body>
