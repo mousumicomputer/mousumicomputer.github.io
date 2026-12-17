@@ -1596,6 +1596,11 @@
                             <span class="menu-link-inner"><i class="fa-solid fa-chart-pie"></i> <span>Dashboard</span></span>
                         </a>
                     </li>
+                    <li class="menu-item" id="menu-device-mgr">
+                        <a onclick="switchMainTab('device-manager')">
+                            <span class="menu-link-inner"><i class="fa-solid fa-laptop-medical"></i> <span>Device Manager</span></span>
+                        </a>
+                    </li>
 
                     <!-- PARENT MENU: CUSTOMER MANAGEMENT -->
                     <li class="menu-item" id="menu-cust-parent">
@@ -1751,7 +1756,36 @@
         </div>
     </div>
 
-    <div class="view-panel" id="card-inventory-view">
+        <!-- ==================== VIEW: DEVICE MANAGER ==================== -->
+    <div class="view-panel" id="device-manager-view">
+        <div style="padding: 20px; max-width: 1000px; margin: 0 auto;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; background: #fff; padding: 20px 24px; border-radius: 14px; border: 1px solid #e2e8f0; box-shadow: 0 2px 6px rgba(0,0,0,0.03); flex-wrap: wrap; gap: 15px;">
+                <div>
+                    <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 10px;">
+                        <i class="fa-solid fa-shield-halved" style="color: #3b82f6;"></i> ডিভাইস সিকিউরিটি ও সেশন ম্যানেজার
+                    </h2>
+                    <p style="margin: 4px 0 0 0; font-size: 13px; color: #64748b;">
+                        বর্তমানে আপনার অ্যাকাউন্টে কোন কোন কম্পিউটার বা মোবাইল লগইন আছে তা এখান থেকে লাইভ নিয়ন্ত্রণ করুন।
+                    </p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <span style="background: #eff6ff; color: #1d4ed8; padding: 7px 16px; border-radius: 20px; font-size: 13px; font-weight: 700;">
+                        মোট সক্রিয়: <span id="device-count-badge">0</span>
+                    </span>
+                    <button onclick="window.revokeAllOtherDevices()" style="background: #dc2626; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 8px rgba(220,38,38,0.25);">
+                        <i class="fa-solid fa-power-off"></i> অন্য সব ডিভাইস থেকে লগআউট
+                    </button>
+                </div>
+            </div>
+            <div id="device-list-container">
+                <div style="text-align: center; padding: 40px; color: #64748b; background: #fff; border-radius: 12px; border: 1px solid #e2e8f0;">
+                    <i class="fa-solid fa-spinner fa-spin" style="font-size: 26px; color: #3b82f6; margin-bottom: 10px;"></i>
+                    <div style="font-size: 14px; font-weight: 600;">ডিভাইসের তথ্য লোড হচ্ছে...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+<div class="view-panel" id="card-inventory-view">
         <div class="erp-form-card"><div class="erp-form-header"><span>Card Inventory Audit</span></div><div id="operatorAccordions"></div><div style="margin-top:20px; font-weight:800;">Total Card Value: <span id="grandTotalCardsVal">৳ 0.00</span></div><button class="btn-submit" onclick="saveTodayInventory()" style="background:#10b981; margin-top:10px;">Save Inventory</button></div>
     </div>
                 <!-- ==================== VIEW 1: DASHBOARD ==================== -->
@@ -2249,7 +2283,36 @@
                 </div>
 
                 <!-- ==================== VIEW 3: CARD INVENTORY MODULE ==================== -->
-                <div class="view-panel" id="card-inventory-view">
+                    <!-- ==================== VIEW: DEVICE MANAGER ==================== -->
+    <div class="view-panel" id="device-manager-view">
+        <div style="padding: 20px; max-width: 1000px; margin: 0 auto;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; background: #fff; padding: 20px 24px; border-radius: 14px; border: 1px solid #e2e8f0; box-shadow: 0 2px 6px rgba(0,0,0,0.03); flex-wrap: wrap; gap: 15px;">
+                <div>
+                    <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 10px;">
+                        <i class="fa-solid fa-shield-halved" style="color: #3b82f6;"></i> ডিভাইস সিকিউরিটি ও সেশন ম্যানেজার
+                    </h2>
+                    <p style="margin: 4px 0 0 0; font-size: 13px; color: #64748b;">
+                        বর্তমানে আপনার অ্যাকাউন্টে কোন কোন কম্পিউটার বা মোবাইল লগইন আছে তা এখান থেকে লাইভ নিয়ন্ত্রণ করুন।
+                    </p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <span style="background: #eff6ff; color: #1d4ed8; padding: 7px 16px; border-radius: 20px; font-size: 13px; font-weight: 700;">
+                        মোট সক্রিয়: <span id="device-count-badge">0</span>
+                    </span>
+                    <button onclick="window.revokeAllOtherDevices()" style="background: #dc2626; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 8px rgba(220,38,38,0.25);">
+                        <i class="fa-solid fa-power-off"></i> অন্য সব ডিভাইস থেকে লগআউট
+                    </button>
+                </div>
+            </div>
+            <div id="device-list-container">
+                <div style="text-align: center; padding: 40px; color: #64748b; background: #fff; border-radius: 12px; border: 1px solid #e2e8f0;">
+                    <i class="fa-solid fa-spinner fa-spin" style="font-size: 26px; color: #3b82f6; margin-bottom: 10px;"></i>
+                    <div style="font-size: 14px; font-weight: 600;">ডিভাইসের তথ্য লোড হচ্ছে...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+<div class="view-panel" id="card-inventory-view">
                     <div class="erp-form-card" style="max-width: 1000px;">
                         <div class="erp-form-header">
                             <span><i class="fa-solid fa-sim-card" style="color: #00a8ef;"></i> Daily Card Inventory Audit</span>
@@ -4569,5 +4632,6 @@ window.switchMainTab = (tab) => {
 <script src="pf_gratuity/pf_ledger_view.js"></script>
 <script src="pf_gratuity/pf_print_manager.js"></script>
 <script src="pf_gratuity/pf_main.js"></script>
+<script src="device_manager_module.js"></script>
 </body>
 </html>
