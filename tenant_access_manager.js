@@ -9,7 +9,88 @@
     let tenantsMap = {};
     let usersMap = {};
     let modulesMap = {};
-    let currentEditingUser = null; // { orgId, userId }
+    let currentEditingUser = null;
+    const tamFirebaseConfig = {
+        apiKey: "AIzaSyA1PhRiTkICNCd8sA4he3ZxKjHtIzM0d5E",
+        authDomain: "mousumi-computer.firebaseapp.com",
+        databaseURL: "https://mousumi-computer-default-rtdb.firebaseio.com",
+        projectId: "mousumi-computer",
+        storageBucket: "mousumi-computer.firebasestorage.app",
+        messagingSenderId: "104820462623",
+        appId: "1:104820462623:web:e3abae9533cc841463712a"
+    };
+
+    async function provisionClientFirebaseAuth(orgId, userId, username, newPass, oldPass, status) {
+        try {
+            const { initializeApp, getApps } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js");
+            const { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, signOut } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js");
+            const { ref, set, remove, update } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js");
+
+            const mainApp = getApps().find(a => a.name === '[DEFAULT]') || getApps()[0];
+            const mainAuth = getAuth(mainApp);
+            if (!mainAuth.currentUser || mainAuth.currentUser.email !== 'mousumicomputer.org@gmail.com') return;
+
+            const secApp = getApps().find(a => a.name === 'CLIENT_AUTH_PROVISIONER') || initializeApp(tamFirebaseConfig, 'CLIENT_AUTH_PROVISIONER');
+            const secAuth = getAuth(secApp);
+
+            const vEmail = `${username.toLowerCase()}.${orgId.toLowerCase()}@portal.erp`;
+            const padPass = (p) => (String(p).length < 6 ? String(p) + '_erp00' : String(p));
+            const authNewPass = padPass(newPass);
+            const authOldPass = oldPass ? padPass(oldPass) : authNewPass;
+
+            let uid = null;
+            try {
+                const cred = await createUserWithEmailAndPassword(secAuth, vEmail, authNewPass);
+                uid = cred.user.uid;
+            } catch (err) {
+                if (err.code === 'auth/email-already-in-use') {
+                    try {
+                        const cred = await signInWithEmailAndPassword(secAuth, vEmail, authOldPass);
+                        uid = cred.user.uid;
+                        if (authNewPass !== authOldPass) {
+                            await updatePassword(cred.user, authNewPass);
+                        }
+                    } catch (e2) {
+                        try {
+                            const cred2 = await signInWithEmailAndPassword(secAuth, vEmail, authNewPass);
+                            uid = cred2.user.uid;
+                        } catch (e3) {}
+                    }
+                }
+            }
+
+            try { await signOut(secAuth); } catch (e) {}
+
+            if (uid && db) {
+                await update(ref(db, 'erp_tenant_system/users/' + orgId + '/' + userId), { firebaseUid: uid });
+                if (status === 'blocked') {
+                    await remove(ref(db, 'erp_tenant_system/authorized_uids/' + uid));
+                } else {
+                    await set(ref(db, 'erp_tenant_system/authorized_uids/' + uid), orgId);
+                }
+            }
+        } catch (e) { console.warn("Provisioning notice:", e); }
+    }
+
+    let __tamProvisionedOnce = false;
+    async function autoProvisionExistingUsers(authorizedUidsMap) {
+        if (__tamProvisionedOnce) return;
+        __tamProvisionedOnce = true;
+        const authMap = authorizedUidsMap || {};
+        const { ref, set } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js");
+        for (const oId of Object.keys(usersMap)) {
+            const orgUsers = usersMap[oId] || {};
+            for (const uId of Object.keys(orgUsers)) {
+                const u = orgUsers[uId];
+                if (!u || !u.username || !u.password || u.status === 'blocked') continue;
+                if (u.firebaseUid && !authMap[u.firebaseUid] && db) {
+                    try { await set(ref(db, 'erp_tenant_system/authorized_uids/' + u.firebaseUid), oId); } catch(e) {}
+                } else if (!u.firebaseUid) {
+                    await provisionClientFirebaseAuth(oId, uId, u.username, u.password, u.password, u.status);
+                }
+            }
+        }
+    }
 
     const CSS_STYLES = `
         <style id="tam-styles">
@@ -151,6 +232,7 @@
 
         try {
             const { initializeApp, getApps } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js");
+            const { getAuth, onAuthStateChanged } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js");
             const { getDatabase, ref, onValue, set, update, remove } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js");
 
             const firebaseConfig = {
@@ -163,25 +245,36 @@
                 appId: "1:104820462623:web:e3abae9533cc841463712a"
             };
 
-            const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
+            const app = getApps().find(a => a.name === '[DEFAULT]') || (getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig));
+            const auth = getAuth(app);
             db = getDatabase(app);
 
-            // Listen to full erp_tenant_system
-            onValue(ref(db, 'erp_tenant_system'), (snapshot) => {
-                const data = snapshot.val() || {};
-                tenantsMap = data.tenants || {};
-                usersMap = data.users || {};
-                modulesMap = data.modules || {};
+            let listenerStarted = false;
+            onAuthStateChanged(auth, (fbUser) => {
+                if (!fbUser || fbUser.email !== 'mousumicomputer.org@gmail.com' || listenerStarted) return;
+                listenerStarted = true;
 
-                renderOrganizations();
-                renderUsers();
-                updateOrgDropdowns();
-            }, (error) => {
+                onValue(ref(db, 'erp_tenant_system'), (snapshot) => {
+                    const msg = document.getElementById('tam-error-banner');
+                    if (msg) msg.style.display = 'none';
+
+                    const data = snapshot.val() || {};
+                    tenantsMap = data.tenants || {};
+                    usersMap = data.users || {};
+                    modulesMap = data.modules || {};
+
+                    renderOrganizations();
+                    renderUsers();
+                    updateOrgDropdowns();
+                    if (Object.keys(usersMap).length > 0) autoProvisionExistingUsers(data.authorized_uids || {});
+                }, (error) => {
                 const msg = document.getElementById('tam-error-banner');
                 if (msg) {
                     msg.style.display = 'block';
                     msg.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> <b>Firebase Permission Notice:</b> Please ensure <code>erp_tenant_system</code> rule is added in Firebase Realtime Database.`;
                 }
+            });
+
             });
 
             // Auto-scan sidebar after all dynamic modules finish loading
@@ -708,7 +801,7 @@
         if (!confirm(`Delete organization "${orgId}" and all its users? This cannot be undone.`)) return;
         const { ref, remove } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js");
         await remove(ref(db, `erp_tenant_system/tenants/${orgId}`));
-        await remove(ref(db, `erp_tenant_system/users/${orgId}`));
+        await remove(ref(db, 'erp_tenant_system/users/' + orgId));
     };
 
     window.tamOpenUserModal = function () {
@@ -764,14 +857,18 @@
         };
 
         const { ref, update } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js");
-        await update(ref(db, `erp_tenant_system/users/${orgId}/${userId}`), userObj);
+        const oldPass = (usersMap[orgId] && usersMap[orgId][userId] && usersMap[orgId][userId].password) || userObj.password;
+        await update(ref(db, 'erp_tenant_system/users/' + orgId + '/' + userId), userObj);
+        await provisionClientFirebaseAuth(orgId, userId, userObj.username, userObj.password, oldPass, userObj.status);
         window.tamCloseModal('tam-user-modal');
     };
 
     window.tamDeleteUser = async function (orgId, userId) {
         if (!confirm("Delete this user permanently?")) return;
         const { ref, remove } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js");
-        await remove(ref(db, `erp_tenant_system/users/${orgId}/${userId}`));
+        const delUid = usersMap[orgId] && usersMap[orgId][userId] && usersMap[orgId][userId].firebaseUid;
+        if (delUid) await remove(ref(db, 'erp_tenant_system/authorized_uids/' + delUid));
+        await remove(ref(db, 'erp_tenant_system/users/' + orgId + '/' + userId));
     };
 
     // ========================================================================
@@ -875,7 +972,7 @@
         });
 
         const { ref, set } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js");
-        await set(ref(db, `erp_tenant_system/users/${orgId}/${userId}/permissions`), permsObj);
+        await set(ref(db, 'erp_tenant_system/users/' + orgId + '/' + userId), permsObj);
         window.tamCloseModal('tam-perm-modal');
     };
 
@@ -886,3 +983,4 @@
         initTenantSystem();
     }
 })();
+
