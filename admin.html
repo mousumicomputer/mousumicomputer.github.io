@@ -1596,11 +1596,7 @@
                             <span class="menu-link-inner"><i class="fa-solid fa-chart-pie"></i> <span>Dashboard</span></span>
                         </a>
                     </li>
-                    <li class="menu-item" id="menu-device-mgr">
-                        <a onclick="switchMainTab('device-manager')">
-                            <span class="menu-link-inner"><i class="fa-solid fa-laptop-medical"></i> <span>Device Manager</span></span>
-                        </a>
-                    </li>
+                                        
 
                     <!-- PARENT MENU: CUSTOMER MANAGEMENT -->
                     <li class="menu-item" id="menu-cust-parent">
@@ -1664,6 +1660,26 @@
                             </li>
                             <li class="submenu-item" id="sub-profile">
                                 <a onclick="switchMainTab('profile')"><i class="fa-solid fa-angle-right"></i> <span>My Profile</span></a>
+                            </li>
+                        </ul>
+                    </li>
+                    <!-- PARENT MENU: SECURITY (AT THE VERY END) -->
+                    <li class="menu-item" id="menu-tenant-access">
+                        <a onclick="switchMainTab('tenant-access')">
+                            <span class="menu-link-inner"><i class="fa-solid fa-building-shield"></i> <span>Client & Access</span></span>
+                        </a>
+                    </li>
+                    <li class="menu-item" id="menu-security-parent">
+                        <a onclick="toggleParentMenu('menu-security-parent')">
+                            <span class="menu-link-inner"><i class="fa-solid fa-shield-halved"></i> <span>Security</span></span>
+                            <i class="fa-solid fa-chevron-down chevron-icon"></i>
+                        </a>
+                        <ul class="submenu-list">
+                            <li class="submenu-item" id="sub-device-mgr">
+                                <a onclick="switchMainTab('device-manager')"><i class="fa-solid fa-angle-right"></i> <span>Active Devices</span></a>
+                            </li>
+                            <li class="submenu-item" id="sub-change-pass">
+                                <a onclick="switchMainTab('change-password')"><i class="fa-solid fa-angle-right"></i> <span>Change Password</span></a>
                             </li>
                         </ul>
                     </li>
@@ -1756,32 +1772,63 @@
         </div>
     </div>
 
-        <!-- ==================== VIEW: DEVICE MANAGER ==================== -->
+    <!-- ==================== SECURITY: ACTIVE DEVICES & CHANGE PASSWORD ==================== -->
+        <!-- ==================== VIEW: CLIENT & ACCESS MANAGER ==================== -->
+    <div class="view-panel" id="tenant-access-view"></div>
     <div class="view-panel" id="device-manager-view">
-        <div style="padding: 20px; max-width: 1000px; margin: 0 auto;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; background: #fff; padding: 20px 24px; border-radius: 14px; border: 1px solid #e2e8f0; box-shadow: 0 2px 6px rgba(0,0,0,0.03); flex-wrap: wrap; gap: 15px;">
+        <div style="padding: 20px; max-width: 900px; margin: 0 auto;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; background: #fff; padding: 18px 24px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.03); flex-wrap: wrap; gap: 12px;">
                 <div>
-                    <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 10px;">
-                        <i class="fa-solid fa-shield-halved" style="color: #3b82f6;"></i> ডিভাইস সিকিউরিটি ও সেশন ম্যানেজার
-                    </h2>
-                    <p style="margin: 4px 0 0 0; font-size: 13px; color: #64748b;">
-                        বর্তমানে আপনার অ্যাকাউন্টে কোন কোন কম্পিউটার বা মোবাইল লগইন আছে তা এখান থেকে লাইভ নিয়ন্ত্রণ করুন।
-                    </p>
+                    <h3 style="margin: 0; font-size: 18px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-shield-halved" style="color: #3b82f6;"></i> Active Sessions
+                    </h3>
+                    <p style="margin: 3px 0 0 0; font-size: 13px; color: #64748b;">Manage devices currently signed into your account.</p>
                 </div>
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <span style="background: #eff6ff; color: #1d4ed8; padding: 7px 16px; border-radius: 20px; font-size: 13px; font-weight: 700;">
-                        মোট সক্রিয়: <span id="device-count-badge">0</span>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="background: #eff6ff; color: #2563eb; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 700;">
+                        Active: <span id="device-count-badge">0</span>
                     </span>
-                    <button onclick="window.revokeAllOtherDevices()" style="background: #dc2626; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 8px rgba(220,38,38,0.25);">
-                        <i class="fa-solid fa-power-off"></i> অন্য সব ডিভাইস থেকে লগআউট
+                    <button onclick="window.revokeAllOtherDevices()" style="background: #ef4444; color: #fff; border: none; padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                        <i class="fa-solid fa-power-off"></i> Sign Out All Others
                     </button>
                 </div>
             </div>
             <div id="device-list-container">
-                <div style="text-align: center; padding: 40px; color: #64748b; background: #fff; border-radius: 12px; border: 1px solid #e2e8f0;">
-                    <i class="fa-solid fa-spinner fa-spin" style="font-size: 26px; color: #3b82f6; margin-bottom: 10px;"></i>
-                    <div style="font-size: 14px; font-weight: 600;">ডিভাইসের তথ্য লোড হচ্ছে...</div>
+                <div style="text-align: center; padding: 35px; color: #64748b; background: #fff; border-radius: 12px; border: 1px solid #e2e8f0;">
+                    <i class="fa-solid fa-spinner fa-spin" style="font-size: 22px; color: #3b82f6; margin-bottom: 8px;"></i>
+                    <div style="font-size: 13px;">Loading sessions...</div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="view-panel" id="change-password-view">
+        <div style="padding: 20px; max-width: 550px; margin: 0 auto;">
+            <div style="background: #ffffff; padding: 26px; border-radius: 14px; border: 1px solid #e2e8f0; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
+                <div style="margin-bottom: 20px; border-bottom: 1px solid #f1f5f9; padding-bottom: 14px;">
+                    <h3 style="margin: 0; font-size: 18px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-key" style="color: #f59e0b;"></i> Change Password
+                    </h3>
+                    <p style="margin: 4px 0 0 0; font-size: 13px; color: #64748b;">Set a secure password for your Super Admin account.</p>
+                </div>
+
+                <form onsubmit="window.handleAdminPasswordChange(event)">
+                    <div style="margin-bottom: 16px;">
+                        <label style="display: block; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 6px;">New Password</label>
+                        <input type="password" id="new-admin-password" placeholder="Minimum 6 characters" required minlength="6" style="width: 100%; box-sizing: border-box; padding: 11px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; outline: none;" />
+                    </div>
+
+                    <div style="margin-bottom: 20px;">
+                        <label style="display: block; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 6px;">Confirm New Password</label>
+                        <input type="password" id="confirm-admin-password" placeholder="Re-enter new password" required minlength="6" style="width: 100%; box-sizing: border-box; padding: 11px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; outline: none;" />
+                    </div>
+
+                    <div id="pass-change-status" style="margin-bottom: 16px; font-size: 13px;"></div>
+
+                    <button type="submit" id="btn-save-password" style="width: 100%; background: #2563eb; color: #fff; border: none; padding: 12px; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                        <i class="fa-solid fa-lock"></i> Update Password
+                    </button>
+                </form>
             </div>
         </div>
     </div>
@@ -2283,35 +2330,6 @@
                 </div>
 
                 <!-- ==================== VIEW 3: CARD INVENTORY MODULE ==================== -->
-                    <!-- ==================== VIEW: DEVICE MANAGER ==================== -->
-    <div class="view-panel" id="device-manager-view">
-        <div style="padding: 20px; max-width: 1000px; margin: 0 auto;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; background: #fff; padding: 20px 24px; border-radius: 14px; border: 1px solid #e2e8f0; box-shadow: 0 2px 6px rgba(0,0,0,0.03); flex-wrap: wrap; gap: 15px;">
-                <div>
-                    <h2 style="margin: 0; font-size: 20px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 10px;">
-                        <i class="fa-solid fa-shield-halved" style="color: #3b82f6;"></i> ডিভাইস সিকিউরিটি ও সেশন ম্যানেজার
-                    </h2>
-                    <p style="margin: 4px 0 0 0; font-size: 13px; color: #64748b;">
-                        বর্তমানে আপনার অ্যাকাউন্টে কোন কোন কম্পিউটার বা মোবাইল লগইন আছে তা এখান থেকে লাইভ নিয়ন্ত্রণ করুন।
-                    </p>
-                </div>
-                <div style="display: flex; align-items: center; gap: 12px;">
-                    <span style="background: #eff6ff; color: #1d4ed8; padding: 7px 16px; border-radius: 20px; font-size: 13px; font-weight: 700;">
-                        মোট সক্রিয়: <span id="device-count-badge">0</span>
-                    </span>
-                    <button onclick="window.revokeAllOtherDevices()" style="background: #dc2626; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 8px rgba(220,38,38,0.25);">
-                        <i class="fa-solid fa-power-off"></i> অন্য সব ডিভাইস থেকে লগআউট
-                    </button>
-                </div>
-            </div>
-            <div id="device-list-container">
-                <div style="text-align: center; padding: 40px; color: #64748b; background: #fff; border-radius: 12px; border: 1px solid #e2e8f0;">
-                    <i class="fa-solid fa-spinner fa-spin" style="font-size: 26px; color: #3b82f6; margin-bottom: 10px;"></i>
-                    <div style="font-size: 14px; font-weight: 600;">ডিভাইসের তথ্য লোড হচ্ছে...</div>
-                </div>
-            </div>
-        </div>
-    </div>
 <div class="view-panel" id="card-inventory-view">
                     <div class="erp-form-card" style="max-width: 1000px;">
                         <div class="erp-form-header">
@@ -4633,5 +4651,6 @@ window.switchMainTab = (tab) => {
 <script src="pf_gratuity/pf_print_manager.js"></script>
 <script src="pf_gratuity/pf_main.js"></script>
 <script src="device_manager_module.js"></script>
+<script src="tenant_access_manager.js"></script>
 </body>
 </html>
