@@ -1,0 +1,162 @@
+﻿<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Portal</title>
+    <!-- গ্লোবাল ফন্ট ও আইকন -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Tiro+Bangla:ital@0;1&display=swap" rel="stylesheet">
+    <!-- প্রিন্ট ও এক্সেল লাইব্রেরি -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        /* শূন্য ঝিলিক মেকানিজম: পেজ প্রস্তুত না হওয়া পর্যন্ত কোনো স্ক্রিন ড্র হবে না */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', 'Tiro Bangla', sans-serif; }
+        body { background: #f8fafc; min-height: 100vh; color: #1e293b; overflow-x: hidden; }
+        #app-root { min-height: 100vh; width: 100%; display: flex; flex-direction: column; }
+        .portal-loader-curtain {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #ffffff; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 99999;
+            transition: opacity 0.3s ease;
+        }
+        .portal-spinner {
+            width: 44px; height: 44px; border: 4px solid #e2e8f0;
+            border-top: 4px solid #0284c7; border-radius: 50%;
+            animation: spin 0.8s linear infinite; margin-bottom: 16px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- লোডিং পর্দা (ব্যাকগ্রাউন্ডে রেডি হলে স্মুথভাবে উধাও হয়ে যাবে) -->
+    <div id="loaderCurtain" class="portal-loader-curtain">
+        <div class="portal-spinner"></div>
+        <p id="loaderText" style="font-size: 15px; color: #64748b; font-weight: 500;">সফটওয়্যার প্রস্তুত হচ্ছে...</p>
+    </div>
+
+    <!-- মূল অ্যাপ্লিকেশন কন্টেইনার (কোনো ডিফল্ট পেজ ছাড়া একদম খালি) -->
+    <div id="app-root"></div>
+
+    <script>
+    (function() {
+        // ১. কেন্দ্রীয় ভান্ডারের লিংক
+        window.__CORE_BASE = "https://smart-portal-core.github.io/";
+        const FIREBASE_DB = "https://mousumi-computer-default-rtdb.firebaseio.com/erp_tenant_system";
+
+        // স্ক্রিপ্ট ও সিএসএস ডায়নামিক লোডার
+        window.loadCoreCSS = function(file) {
+            return new Promise((resolve) => {
+                const link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = window.__CORE_BASE + file + '?v=' + Date.now();
+                link.onload = resolve;
+                link.onerror = resolve;
+                document.head.appendChild(link);
+            });
+        };
+
+        window.loadCoreJS = function(file) {
+            return new Promise((resolve) => {
+                const script = document.createElement('script');
+                script.src = window.__CORE_BASE + file + '?v=' + Date.now();
+                script.onload = resolve;
+                script.onerror = resolve;
+                document.body.appendChild(script);
+            });
+        };
+
+        // পর্দা সরানো
+        function hideCurtain() {
+            const curtain = document.getElementById('loaderCurtain');
+            if (curtain) {
+                curtain.style.opacity = '0';
+                setTimeout(() => curtain.remove(), 300);
+            }
+        }
+
+        // ২. ডোমেইন বা URL থেকে স্বয়ংক্রিয়ভাবে প্রতিষ্ঠান আইডি (Tenant ID) চিনে নেওয়া
+        function detectTenantId() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('tenant')) return params.get('tenant').toLowerCase();
+
+            const hostname = window.location.hostname.toLowerCase();
+            if (hostname.includes('.github.io')) {
+                return hostname.split('.github.io')[0].replace(/^https?:\/\//, '');
+            }
+            if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
+                return hostname.split('.')[0];
+            }
+            return 'cpscl'; // লোকাল টেস্টের জন্য ডিফল্ট
+        }
+
+        const tenantId = detectTenantId();
+        window.__TENANT_ID = tenantId;
+
+        // ৩. ফায়ারবেস থেকে প্রতিষ্ঠানের সেটিংস পড়া
+        fetch(`${FIREBASE_DB}/tenants/${tenantId}.json`)
+            .then(res => res.json())
+            .then(async tenant => {
+                if (!tenant || tenant.status === 'inactive') {
+                    document.getElementById('app-root').innerHTML = `
+                        <div style="text-align:center; padding: 60px 20px;">
+                            <i class="fa-solid fa-lock" style="font-size: 50px; color: #ef4444; margin-bottom: 20px;"></i>
+                            <h2 style="color: #1e293b; margin-bottom: 8px;">সার্ভিস সাময়িকভাবে বন্ধ আছে</h2>
+                            <p style="color: #64748b;">অনুগ্রহ করে কর্তৃপক্ষের সাথে যোগাযোগ করুন।</p>
+                        </div>
+                    `;
+                    hideCurtain();
+                    return;
+                }
+
+                window.__CURRENT_TENANT = tenant;
+                if (tenant.name) document.title = tenant.name;
+
+                // প্রয়োজনীয় সেন্ট্রাল থিম লোড
+                await window.loadCoreCSS('clean-theme.css');
+
+                // ইউজার লগইন চেক
+                const savedUser = sessionStorage.getItem(`user_${tenantId}`);
+
+                if (!savedUser) {
+                    // ৪. লগইন পেজ: সরাসরি সেন্ট্রাল কোরে এডমিনের নির্ধারিত স্পেশাল ফাইলটি লোড হবে
+                    const loginScript = tenant.login_file || `${tenantId}_login.js`;
+                    await window.loadCoreJS(loginScript);
+                    
+                    // কাস্টম লগইন ফাংশন কল
+                    if (typeof window.initTenantLogin === 'function') {
+                        window.initTenantLogin(document.getElementById('app-root'), tenant);
+                    }
+                    hideCurtain();
+                } else {
+                    // ৫. ড্যাশবোর্ড ও সাইডবার: সুপার এডমিনের সাইডবার ও স্পেশাল ড্যাশবোর্ড ফাইল লোড
+                    await window.loadCoreCSS('cpscl_core/sidebar.css');
+                    await window.loadCoreJS('cpscl_core/sidebar.js');
+
+                    const dashboardScript = tenant.dashboard_file || `${tenantId}_dashboard.js`;
+                    await window.loadCoreJS(dashboardScript);
+
+                    if (typeof window.initTenantDashboard === 'function') {
+                        window.initTenantDashboard(document.getElementById('app-root'), tenant, JSON.parse(savedUser));
+                    }
+                    hideCurtain();
+                }
+            })
+            .catch(err => {
+                console.error("Core Engine Error:", err);
+                document.getElementById('app-root').innerHTML = `
+                    <div style="text-align:center; padding: 60px 20px;">
+                        <i class="fa-solid fa-triangle-exclamation" style="font-size: 50px; color: #f59e0b; margin-bottom: 20px;"></i>
+                        <h2 style="color: #1e293b;">সার্ভার কানেকশন ত্রুটি</h2>
+                        <p style="color: #64748b;">ইন্টারনেট সংযোগ চেক করে আবার চেষ্টা করুন।</p>
+                    </div>
+                `;
+                hideCurtain();
+            });
+    })();
+    </script>
+</body>
+</html>
