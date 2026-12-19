@@ -972,7 +972,7 @@
         });
 
         const { ref, set } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js");
-        await set(ref(db, 'erp_tenant_system/users/' + orgId + '/' + userId), permsObj);
+        await set(ref(db, 'erp_tenant_system/users/' + orgId + '/' + userId + '/permissions'), permsObj); alert('✅ পারমিশন সফলভাবে সেভ হয়েছে!');
         window.tamCloseModal('tam-perm-modal');
     };
 
