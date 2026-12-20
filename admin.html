@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
     <script>
-        window.__CORE_BASE = (window.location.protocol === 'file:') ? '' : 'https://smart-portal-core.github.io/';
+        window.__CORE_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    ? '/smart-portal-core.github.io-main/'
+    : ((window.location.protocol === 'file:') ? '' : 'https://smart-portal-core.github.io/');
         window.__loadCoreCSS = function(p) { document.write('<link rel="stylesheet" href="' + window.__CORE_BASE + p + '">'); };
         window.__loadCoreJS = function(p) { document.write('<script src="' + window.__CORE_BASE + p + '"><\/script>'); };
     </script>
@@ -2564,7 +2566,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-        import { getDatabase, ref, set, onValue, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { getDatabase, ref, set, onValue, get, update, push, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyA1PhRiTkICNCd8sA4he3ZxKjHtIzM0d5E",
@@ -2580,6 +2582,35 @@
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getDatabase(app);
+        // ========================================================
+        // MOUSUMI COMPUTER: CENTRAL UNIFIED FIREBASE BRIDGE
+        // ========================================================
+        window.fbApp   = app;
+        window.fbAuth  = auth;
+        window.fbDb    = db;
+        window.db      = db;
+        window.auth    = auth;
+        window.fbRef   = ref;
+        window.fbSet   = set;
+        window.fbGet   = get;
+        window.fbOnValue = onValue;
+        window.fbUpdate  = update;
+        window.fbPush    = push;
+        window.fbRemove  = remove;
+        window.waitForAdminLogin = function() {
+            return new Promise((resolve) => {
+                if (auth && auth.currentUser) {
+                    resolve(auth.currentUser);
+                } else {
+                    const unsub = onAuthStateChanged(auth, (user) => {
+                        if (user) {
+                            unsub();
+                            resolve(user);
+                        }
+                    });
+                }
+            });
+        };
         const adminEmail = "mousumicomputer.org@gmail.com";
         const OPERATORS_LIST = ['GP', 'Banglalink', 'Robi', 'Airtel'];
 
@@ -4660,3 +4691,6 @@ window.switchMainTab = (tab) => {
 <script src="tenant_access_manager.js"></script>
 </body>
 </html>
+
+
+
