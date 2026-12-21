@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <script>
@@ -2614,6 +2614,109 @@
         const adminEmail = "mousumicomputer.org@gmail.com";
         const OPERATORS_LIST = ['GP', 'Banglalink', 'Robi', 'Airtel'];
 
+                // ========================================================
+        // MOUSUMI COMPUTER: GLOBAL FETCH AUTO-AUTH & TEACHER SYNC
+        // ========================================================
+        (function() {
+            const _origFetch = window.fetch.bind(window);
+            window.fetch = async function(resource, init) {
+                try {
+                    let url = (typeof resource === 'string') ? resource : (resource && resource.url ? resource.url : '');
+                    if (url && url.includes('mousumi-computer-default-rtdb.firebaseio.com') && !url.includes('auth=')) {
+                        if (typeof window.waitForAdminLogin === 'function') {
+                            await window.waitForAdminLogin();
+                        }
+                        if (auth && auth.currentUser) {
+                            const token = await auth.currentUser.getIdToken();
+                            const sep = url.includes('?') ? '&' : '?';
+                            const authedUrl = url + sep + 'auth=' + encodeURIComponent(token);
+                            if (typeof resource === 'string') {
+                                resource = authedUrl;
+                            } else if (resource instanceof Request) {
+                                resource = new Request(authedUrl, resource);
+                            }
+                        }
+                    }
+                } catch (err) {
+                    console.warn('Auto-Auth Fetch notice:', err);
+                }
+                return _origFetch(resource, init);
+            };
+        })();
+
+        let __teachersProvisionedOnce = false;
+        async function autoProvisionTeachers() {
+            if (__teachersProvisionedOnce) return;
+            if (!auth || !auth.currentUser || !auth.currentUser.email || auth.currentUser.email.endsWith('@cpscl.teacher')) return;
+            __teachersProvisionedOnce = true;
+            try {
+                const { initializeApp, getApps } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js");
+                const { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, updatePassword, signOut } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js");
+                const provApp = getApps().find(a => a.name === 'TEACHER_AUTH_PROVISIONER') || initializeApp(firebaseConfig, 'TEACHER_AUTH_PROVISIONER');
+                const provAuth = getAuth(provApp);
+
+                const paths = ['teachers', 'cpscl_teachers', 'cpscl_teacher_directory'];
+                let syncedCount = 0;
+                for (const p of paths) {
+                    try {
+                    const snap = await get(ref(db, p));
+                    if (!snap.exists()) continue;
+                    const data = snap.val();
+                    if (!data || typeof data !== 'object') continue;
+
+                    const entries = Array.isArray(data) ? data.map((v, i) => [String(i), v]) : Object.entries(data);
+                    for (const [key, t] of entries) {
+                        if (!t || typeof t !== 'object') continue;
+                        const mob = String(t.mobile || t.phone || t.contact || key).replace(/[^0-9]/g, '').slice(-11);
+                        if (mob.length !== 11) continue;
+
+                        const targetPin = String(t.pin || '2212').trim();
+                        const syncedPin = String(t.auth_synced_pin || '').trim();
+                        const email = `${mob}@cpscl.teacher`;
+                        const targetPass = `cpscl_${targetPin}`;
+
+                        // নতুন শিক্ষক অথবা যার পিন এখনো সিঙ্ক হয়নি
+                        if (!t.firebaseUid) {
+                            let uid = null;
+                            try {
+                                const cred = await createUserWithEmailAndPassword(provAuth, email, targetPass);
+                                uid = cred.user.uid;
+                            } catch (e) {
+                                if (e.code === 'auth/email-already-in-use') {
+                                    try {
+                                        const c2 = await signInWithEmailAndPassword(provAuth, email, targetPass);
+                                        uid = c2.user.uid;
+                                    } catch (e2) {
+                                        try {
+                                            const c3 = await signInWithEmailAndPassword(provAuth, email, 'cpscl_2212');
+                                            uid = c3.user.uid;
+                                            if (targetPin !== '2212') await updatePassword(c3.user, targetPass);
+                                        } catch (e3) {}
+                                    }
+                                }
+                            }
+                            if (uid) {
+                                await update(ref(db, `${p}/${key}`), { firebaseUid: uid, auth_synced_pin: targetPin });
+                            }
+                        } else if (syncedPin && syncedPin !== targetPin) {
+                            // অ্যাডমিন যদি শিক্ষকের পিন রিসেট/বদল করে থাকেন
+                            try {
+                                const cOld = await signInWithEmailAndPassword(provAuth, email, `cpscl_${syncedPin}`);
+                                await updatePassword(cOld.user, targetPass);
+                                await update(ref(db, `${p}/${key}`), { auth_synced_pin: targetPin });
+                            } catch (e) {}
+                        }
+                    }
+                    } catch (pathErr) {}
+                }
+                try { await signOut(provAuth); } catch (e) {}
+                console.log("✅ Teacher Security Accounts Synchronized! (" + syncedCount + ")");
+                if (syncedCount > 0 && typeof window.showToast === 'function') window.showToast("🔐 " + syncedCount + " জন শিক্ষকের নিরাপত্তা অ্যাকাউন্ট তৈরি হয়েছে!", "success");
+            } catch (err) {
+                console.warn("Teacher Provisioning notice:", err);
+            }
+        }
+
         /* ==================== MODERN UI HELPER FUNCTIONS ==================== */
         window.showToast = function(message, type = 'info') {
             const container = document.getElementById('toast-container');
@@ -2816,6 +2919,7 @@
                 dashboardSection.style.display = 'block';
                 document.getElementById('profEmail').value = user.email || adminEmail;
                 initRealtimeSync();
+                setTimeout(() => { if (typeof autoProvisionTeachers === 'function') autoProvisionTeachers(); }, 1500);
             } else {
                 dashboardSection.style.display = 'none';
                 loginSection.style.display = 'flex';
@@ -3015,6 +3119,11 @@ window.writeToFirebase = writeToFirebase;
 window.getDatabase = () => db;
 window.ref = ref;
 window.get = get;
+window.set = set;
+window.update = update;
+window.onValue = onValue;
+window.push = push;
+window.remove = remove;
     window.cardConfig = cardConfig;
     window.cardQuantities = cardQuantities;
     window.cashQuantities = cashQuantities;
