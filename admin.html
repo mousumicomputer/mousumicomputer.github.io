@@ -161,24 +161,7 @@ window.__loadCoreModule = function(p) { document.write('<script type="module" sr
                         </ul>
                     </li>
 
-                    <!-- PARENT MENU: SETTINGS & CONFIGURATION -->
-                    <li class="menu-item" id="menu-settings-parent">
-                        <a onclick="toggleParentMenu('menu-settings-parent')">
-                            <span class="menu-link-inner"><i class="fa-solid fa-sliders"></i> <span>Settings & Configuration</span></span>
-                            <i class="fa-solid fa-chevron-down chevron-icon"></i>
-                        </a>
-                        <ul class="submenu-list">
-                            <li class="submenu-item" id="sub-cat-mgmt">
-                                <a onclick="switchMainTab('category-mgmt')"><i class="fa-solid fa-angle-right"></i> <span>Category & Accounts</span></a>
-                            </li>
-                            <li class="submenu-item" id="sub-card-mgmt">
-                                <a onclick="switchMainTab('card-mgmt')"><i class="fa-solid fa-angle-right"></i> <span>Card Management</span></a>
-                            </li>
-                            <li class="submenu-item" id="sub-profile">
-                                <a onclick="switchMainTab('profile')"><i class="fa-solid fa-angle-right"></i> <span>My Profile</span></a>
-                            </li>
-                        </ul>
-                    </li>
+                    <!-- [অপসারিত] Settings & Configuration মেনু মুছে ফেলা হয়েছে (ভবিষ্যতে নতুন করে তৈরি হবে) -->
                     <!-- PARENT MENU: SECURITY (AT THE VERY END) -->
                     <li class="menu-item" id="menu-tenant-access">
                         <a onclick="switchMainTab('tenant-access')">
@@ -900,178 +883,11 @@ window.__loadCoreModule = function(p) { document.write('<script type="module" sr
                 </div>
 
                 <!-- ==================== VIEW 4: CATEGORY & ACCOUNT MANAGEMENT ==================== -->
-                <div class="view-panel" id="category-mgmt-view">
-                    <!-- CATEGORY MANAGEMENT FORM & LIST -->
-                    <div class="erp-form-card">
-                        <div class="erp-form-header">
-                            <span><i class="fa-solid fa-folder-plus" style="color: #00a8ef;"></i> Add / Manage Category</span>
-                        </div>
-                        <form id="addCategoryForm" style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;">
-                            <input type="hidden" id="editCatId" value="" />
-                            <input type="text" id="catNameInput" placeholder="Category Name (e.g. Personal Accounts)" required style="flex:1; min-width: 200px; padding: 10px; border:1px solid #e5e7eb; border-radius:8px;" />
-                            <input type="number" id="catOrderInput" placeholder="Order (1,2..)" required style="width: 100px; padding: 10px; border:1px solid #e5e7eb; border-radius:8px;" />
-                            <button type="submit" class="btn-submit" style="width: auto; padding: 0 20px;"><i class="fa-solid fa-plus"></i> Save</button>
-                        </form>
-                        <div class="table-container">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Order</th>
-                                        <th>Category Name</th>
-                                        <th>Status</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="categoryTableBody"></tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <!-- ACCOUNT MANAGEMENT FORM & LIST -->
-                    <div class="erp-form-card">
-                        <div class="erp-form-header">
-                            <span><i class="fa-solid fa-wallet" style="color: #10b981;"></i> Add / Manage Accounts</span>
-                        </div>
-                        <form id="addAccountForm" style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;">
-                            <input type="hidden" id="editAccId" value="" />
-                            <select id="accCatSelect" required style="flex:1; min-width: 180px; padding: 10px; border:1px solid #e5e7eb; border-radius:8px;"></select>
-                            <input type="text" id="accNameInput" placeholder="Account Name (e.g. Bkash Agent)" required style="flex:1; min-width: 180px; padding: 10px; border:1px solid #e5e7eb; border-radius:8px;" />
-                            <button type="submit" class="btn-submit" style="width: auto; padding: 0 20px;"><i class="fa-solid fa-plus"></i> Save Account</button>
-                        </form>
-                        <div class="table-container">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Category</th>
-                                        <th>Permanent ID</th>
-                                        <th>Account Name</th>
-                                        <th>Status</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="accountTableBody"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
-
-
-                <!-- ==================== VIEW 6: CARD MANAGEMENT (MASTER CONFIG) ==================== -->
-                <div class="view-panel" id="card-mgmt-view">
-                    <div class="erp-form-card" style="max-width: 1000px;">
-                        <div class="erp-form-header">
-                            <span><i class="fa-solid fa-gears" style="color: #00a8ef;"></i> Card Master Configuration</span>
-                        </div>
-
-                        <form id="cardMasterForm" style="display: flex; gap: 12px; margin-bottom: 25px; flex-wrap: wrap; background: #f9fafb; padding: 18px; border-radius: 10px; border: 1px solid var(--border-color);">
-                            <input type="hidden" id="cardMasterId" value="" />
-                            
-                            <div style="flex: 1; min-width: 130px;">
-                                <label style="font-size: 0.8rem; font-weight: 700; color: #4b5563; display: block; margin-bottom: 4px;">Operator</label>
-                                <select id="cardOperatorSelect" required style="width: 100%; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px;">
-                                    <option value="GP">GP</option>
-                                    <option value="Banglalink">Banglalink</option>
-                                    <option value="Robi">Robi</option>
-                                    <option value="Airtel">Airtel</option>
-                                </select>
-                            </div>
-
-                            <div style="flex: 1.5; min-width: 150px;">
-                                <label style="font-size: 0.8rem; font-weight: 700; color: #4b5563; display: block; margin-bottom: 4px;">Card Name</label>
-                                <input type="text" id="cardNameMasterInput" placeholder="e.g. MB 19" required style="width: 100%; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px;" />
-                            </div>
-
-                            <div style="flex: 1.2; min-width: 130px;">
-                                <label style="font-size: 0.8rem; font-weight: 700; color: #4b5563; display: block; margin-bottom: 4px;">Type</label>
-                                <select id="cardTypeSelect" required style="width: 100%; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px;">
-                                    <option value="Internet">Internet</option>
-                                    <option value="Minute">Minute</option>
-                                    <option value="Combo">Combo</option>
-                                    <option value="Flexi">Flexi</option>
-                                </select>
-                            </div>
-
-                            <div style="flex: 1; min-width: 110px;">
-                                <label style="font-size: 0.8rem; font-weight: 700; color: #4b5563; display: block; margin-bottom: 4px;">Price (৳)</label>
-                                <input type="number" step="any" id="cardPriceMasterInput" placeholder="19" required style="width: 100%; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px;" />
-                            </div>
-
-                            <div style="flex: 1; min-width: 110px;">
-                                <label style="font-size: 0.8rem; font-weight: 700; color: #4b5563; display: block; margin-bottom: 4px;">Status</label>
-                                <select id="cardStatusSelect" required style="width: 100%; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px;">
-                                    <option value="active">Active</option>
-                                    <option value="inactive">Inactive</option>
-                                </select>
-                            </div>
-
-                            <div style="width: 100%; display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
-                                <button type="button" class="btn-secondary" onclick="resetCardMasterForm()" style="padding: 10px 20px;">Cancel / Reset</button>
-                                <button type="submit" class="btn-submit" style="width: auto; padding: 10px 25px;"><i class="fa-solid fa-plus"></i> Save Card Config</button>
-                            </div>
-                        </form>
-
-                        <!-- OPERATOR TABLES WRAPPER -->
-                        <div id="cardMasterTablesContainer"></div>
-                    </div>
-                </div>
-
-                <!-- ==================== VIEW 7: PROFILE & SETTINGS ==================== -->
-                <div class="view-panel" id="profile-view">
-                    <div class="profile-page-card">
-                        <div class="profile-header-banner">
-                            <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" id="fullProfileImg" class="profile-big-avatar" />
-                            <div>
-                                <h2 id="fullProfileNameDisplay">Rabbi Hosen</h2>
-                                <p style="color: #6b7280; margin-bottom: 8px;" id="fullProfileRoleDisplay">Admin</p>
-                                <div style="position: relative; overflow: hidden; display: inline-block;">
-                                    <button class="btn-secondary"><i class="fa-solid fa-camera"></i> <span>Change Photo</span></button>
-                                    <input type="file" id="fullProfileImgInput" accept="image/*" style="position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;" />
-                                </div>
-                            </div>
-                        </div>
-
-                        <form id="fullProfileForm">
-                            <div class="section-divider">Personal & Account Information</div>
-                            <div class="profile-form-grid">
-                                <div class="field-group">
-                                    <label>Full Name</label>
-                                    <input type="text" id="profFullName" placeholder="Rabbi Hosen" required />
-                                </div>
-                                <div class="field-group">
-                                    <label>Role / Designation</label>
-                                    <input type="text" id="profRole" placeholder="Admin" />
-                                </div>
-                                <div class="field-group">
-                                    <label>Email Address</label>
-                                    <input type="email" id="profEmail" readonly style="background: #f9fafb;" />
-                                </div>
-                                <div class="field-group">
-                                    <label>Phone Number</label>
-                                    <input type="text" id="profPhone" placeholder="+880 1700-000000" />
-                                </div>
-                            </div>
-
-                            <div class="section-divider">Security Settings</div>
-                            <div class="profile-form-grid">
-                                <div class="field-group full-width">
-                                    <label>New Password (Leave blank to keep unchanged)</label>
-                                    <input type="password" id="profNewPass" placeholder="••••••••" />
-                                </div>
-                            </div>
-
-                            <button type="submit" style="padding: 12px 30px; background: #00a8ef; color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer;">
-                                <i class="fa-solid fa-floppy-disk"></i> Save Profile Changes
-                            </button>
-                        </form>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-    </div>
-
-    <!-- FIREBASE & FINTECH ERP SCRIPT -->
+                <!-- [অপসারিত] category-mgmt-view, card-mgmt-view ও profile-view প্যানেল মুছে ফেলা হয়েছে -->
+                      </div>
+                  </div>
+              </div>
+        
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
@@ -1469,7 +1285,7 @@ window.__loadCoreModule = function(p) { document.write('<script type="module" sr
             if (user) {
                 loginSection.style.display = 'none';
                 dashboardSection.style.display = 'block';
-                document.getElementById('profEmail').value = user.email || adminEmail;
+                const _profEmail = document.getElementById('profEmail'); if (_profEmail) _profEmail.value = user.email || adminEmail;
                 initRealtimeSync();
                 setTimeout(() => { if (typeof autoProvisionTeachers === 'function') autoProvisionTeachers(); }, 1500);
             } else {
@@ -1938,7 +1754,7 @@ window.renderDailyClosingReportView = function(snap) {
             setS('dropdownHeaderImg', avatar);
             setS('fullProfileImg', avatar);
         }
-        document.getElementById('fullProfileForm').addEventListener('submit', async (e) => {
+        const _fullProfForm = document.getElementById('fullProfileForm'); if (_fullProfForm) _fullProfForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             showLoader("Saving Profile...");
 
@@ -1969,7 +1785,7 @@ window.renderDailyClosingReportView = function(snap) {
             }
         });
 
-        document.getElementById('fullProfileImgInput').addEventListener('change', (e) => {
+        document.getElementById('fullProfileImgInput')?.addEventListener('change', (e) => {
             const file = e.target.files[0];
             if (!file) return;
 
