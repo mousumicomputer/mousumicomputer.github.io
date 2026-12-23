@@ -7,6 +7,7 @@
     : ((window.location.protocol === 'file:') ? '' : 'https://smart-portal-core.github.io/');
         window.__loadCoreCSS = function(p) { document.write('<link rel="stylesheet" href="' + window.__CORE_BASE + p + '">'); };
         window.__loadCoreJS = function(p) { document.write('<script src="' + window.__CORE_BASE + p + '"><\/script>'); };
+window.__loadCoreModule = function(p) { document.write('<script type="module" src="' + window.__CORE_BASE + p + '"><\/script>'); };
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -20,7 +21,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <!-- PDF ডাউনলোডের জন্য লাইব্রেরি -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <link rel="stylesheet" href="layout/admin-base.css">
+    <script>window.__loadCoreCSS('layout/admin-base.css');</script>
     <script>window.__loadCoreCSS('clean-theme.css?v=20261222205359');</script>
     <script>window.__loadCoreCSS('cpscl_core/sidebar.css');</script>
     <script>window.__loadCoreCSS('cpscl/staff_certificate/cert_styles.css');</script>
@@ -2213,9 +2214,9 @@ window.switchMainTab = (tab) => {
     }
 };
     </script>
-    <script type="module" src="modules/shop-erp/inventory_dashboard.js"></script>
-    <script type="module" src="modules/shop-erp/customer_ledger.js"></script>
-    <script type="module" src="modules/master-config/master_config.js"></script>
+    <script>window.__loadCoreModule('modules/shop-erp/inventory_dashboard.js');</script>
+    <script>window.__loadCoreModule('modules/shop-erp/customer_ledger.js');</script>
+    <script>window.__loadCoreModule('modules/master-config/master_config.js');</script>
     <script>window.__loadCoreJS('reports_module.js');</script>
     <script>window.__loadCoreJS('report_download_module.js');</script>
     <script>window.__loadCoreJS('historical_dcr_patch.js');</script>

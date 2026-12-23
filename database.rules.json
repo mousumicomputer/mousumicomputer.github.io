@@ -1,0 +1,127 @@
+{
+  "rules": {
+    "admin_active_devices": {
+      ".read": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "system": {
+      ".read": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "erp": {
+      ".read": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "customers": {
+      ".read": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "transactions": {
+      ".read": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "cpscl_pf_gratuity": {
+      ".read": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')",
+      ".indexOn": ["name", "designation"]
+    },
+    "erp_tenant_system": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher') && !root.child('erp_tenant_system/authorized_uids').child(auth.uid).exists()"
+    },
+    "app_config": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher') && !root.child('erp_tenant_system/authorized_uids').child(auth.uid).exists()"
+    },
+    "erp_tenant_data": {
+      "$tenantId": {
+        ".read": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')",
+        ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+      }
+    },
+    "cpscl": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "cpscl_students": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "cpscl_exams": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "cpscl_ssc27_exams": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "cpscl_exam_group_overrides": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "cpscl_exam_marks": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "cpscl_admission_exams": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "cpscl_admission_candidates": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "cpscl_admission_marks": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "cpscl_admission_settings": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "admission_teacher_assignments": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "evaluation_system": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "teachers": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "cpscl_teachers": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "cpscl_teacher_directory": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "exam_teacher_assignments": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "teaching_assignments": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "subjects_master": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "groups_master": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "cpscl_staff_directory": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    },
+    "cpscl_staff_certificates": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email != null && !auth.token.email.endsWith('@cpscl.teacher')"
+    }
+  }
+}
